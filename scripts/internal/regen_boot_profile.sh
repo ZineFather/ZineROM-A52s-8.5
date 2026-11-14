@@ -78,10 +78,16 @@ fi
 TMP="$(mktemp -d)"
 trap 'rm -rf "$TMP"' EXIT
 
-EXTRACT_APEX_JAVALIB "$(ls "$WORK_DIR/system/system/apex/"*.android.art*.apex | head -n 1)" "$TMP/art" \
+mapfile -t ART_APEXES < <(find "$WORK_DIR/system/system/apex" -maxdepth 1 -type f -name '*.android.art*.apex' -print | sort)
+mapfile -t I18N_APEXES < <(find "$WORK_DIR/system/system/apex" -maxdepth 1 -type f -name '*.android.i18n*.apex' -print | sort)
+[ "${#ART_APEXES[@]}" -gt 0 ] || ABORT "ART apex module not found"
+[ "${#I18N_APEXES[@]}" -gt 0 ] || ABORT "i18n apex module not found"
+
+EXTRACT_APEX_JAVALIB "${ART_APEXES[0]}" "$TMP/art" \
     || ABORT "Failed to extract the ART module boot jars"
-EXTRACT_APEX_JAVALIB "$(ls "$WORK_DIR/system/system/apex/"*.android.i18n*.apex | head -n 1)" "$TMP/i18n" \
+EXTRACT_APEX_JAVALIB "${I18N_APEXES[0]}" "$TMP/i18n" \
     || ABORT "Failed to extract the i18n module boot jars"
+unset ART_APEXES I18N_APEXES
 
 "$PROFMAN" --dump-only --profile-file="$SOURCE_PROFILE" > "$TMP/keys.txt" 2> /dev/null
 

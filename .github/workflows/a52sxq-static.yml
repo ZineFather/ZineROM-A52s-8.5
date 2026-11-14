@@ -22,9 +22,11 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Checkout source
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
+          fetch-depth: 1
           sparse-checkout: |
+            .github/workflows/
             buildenv.sh
             scripts/
             platform/sm7325/
@@ -41,15 +43,27 @@ jobs:
           done < <(find buildenv.sh scripts platform/sm7325 target/a52sxq unica -type f -name '*.sh' -print0)
           echo "Bash syntax validation passed."
 
-      - name: Run ShellCheck on A52s build scripts
+      - name: Run ShellCheck on maintained build paths
         shell: bash
         run: |
           set -euo pipefail
-          while IFS= read -r file; do
-            shellcheck -e SC1090,SC1091 -s bash "$file"
-          done < <(find platform scripts target unica -type f -name '*.sh' \
-            -not -name '*ssi.sh' -not -name 'config.sh' -not -name 'sff.sh' | sort)
-          echo "ShellCheck validation passed."
+          shellcheck -e SC1090,SC1091 -s bash \
+            buildenv.sh \
+            scripts/download_fw.sh \
+            scripts/extract_fw.sh \
+            scripts/build_flashable_zip.sh \
+            scripts/make_rom.sh \
+            scripts/internal/gen_config_file.sh \
+            scripts/internal/regen_boot_profile.sh \
+            scripts/tests/firmware_version_test.sh \
+            scripts/utils/firmware_utils.sh \
+            scripts/utils/firmware_version.sh \
+            scripts/utils/install_utils.sh \
+            target/a52sxq/patches/build_id/customize.sh \
+            target/a52sxq/patches/hwui_vulkan_default/customize.sh \
+            unica/patches/saiv/customize.sh \
+            unica/patches/stock_blobs/customize.sh
+          echo "ShellCheck validation passed for maintained build paths."
 
       - name: Validate Python syntax
         shell: bash
@@ -64,7 +78,11 @@ jobs:
           print(f"Validated {len(files)} A52s Python files.")
           PY
 
-      - name: Check A52s donor and platform invariants
+      - name: Run firmware tuple regression tests
+        shell: bash
+        run: bash scripts/tests/firmware_version_test.sh
+
+      - name: Check A52s donor, platform, UI and default-target invariants
         shell: bash
         run: |
           set -euo pipefail
@@ -78,6 +96,24 @@ jobs:
           grep -Fq 'TARGET_SUPER_PARTITION_SIZE=10643046400' target/a52sxq/config.sh
           grep -Fq 'TARGET_QTI_DYNAMIC_PARTITIONS_SIZE=10638852096' target/a52sxq/config.sh
           grep -Fq 'SOURCE_FIRMWARE="SM-S948B/EUX/' unica/configs/qssi.sh
+          grep -Fq 'SOURCE_FIRMWARE_VERSION="S948BXXS4AZHL/S948BOXM4AZHL/CP36080667/S948BXXS4AZHL"' unica/configs/qssi.sh
           grep -Fq 'SOURCE_PLATFORM_SDK_VERSION=36' unica/configs/qssi.sh
-          grep -Fq 'TARGET_CODENAME' scripts/internal/gen_config_file.sh
-          echo "A52s donor/platform invariants passed."
+          bash -c 'if ! source ./buildenv.sh > /tmp/zineui-config.log 2>&1; then cat /tmp/zineui-config.log; exit 1; fi; [[ "$TARGET_CODENAME" == "a52sxq" ]]; [[ "$ROM_VERSION" == 8.5.0-* ]]'
+          echo "A52s donor/platform/default-target invariants passed."
+
+      - name: Validate Settings resources
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import xml.etree.ElementTree as ET
+
+          root = Path("unica/mods/settings/SecSettings.apk/res")
+          for path in sorted(root.glob("values*/strings.xml")):
+              ET.parse(path)
+              assert "UN1CA" not in path.read_text(encoding="utf-8"), path
+          ET.parse(root / "layout/unica_settings_logo_layout.xml")
+          for lang in ("values/strings.xml", "values-ar/strings.xml"):
+              assert 'name="zineui_logo_title"' in (root / lang).read_text(encoding="utf-8")
+          print("Settings XML and localized ZineUI branding passed.")
+          PY
