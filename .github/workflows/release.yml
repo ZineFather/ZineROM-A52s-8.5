@@ -1,0 +1,95 @@
+name: Release ZineROM 8.5 (Galaxy A52s)
+
+on:
+  workflow_run:
+    workflows:
+      - Build ZineROM 8.5 (Galaxy A52s)
+    types:
+      - completed
+    branches:
+      - zinerom-8.5-a52s
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: zinerom-8.5-a52s-release-${{ github.event.workflow_run.id }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Publish validated A52s ZIP
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'workflow_dispatch' &&
+      github.event.workflow_run.head_branch == 'zinerom-8.5-a52s'
+    runs-on: ubuntu-24.04
+
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ROM_ZIP_NAME: ZineROM_8.5_A52s_S26U.zip
+      ARTIFACT_NAME: ZineROM-8.5-A52s-S26U
+      RUN_ID: ${{ github.event.workflow_run.id }}
+      RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+
+    steps:
+      - name: Download the single build artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          gh run download "$RUN_ID" \
+            --repo "$GITHUB_REPOSITORY" \
+            --name "$ARTIFACT_NAME" \
+            --dir dist
+          test -f "dist/$ROM_ZIP_NAME"
+          test "$(find dist -maxdepth 1 -type f | wc -l)" -eq 1
+          ls -lh "dist/$ROM_ZIP_NAME"
+
+      - name: Verify downloaded ZIP and compute SHA256
+        id: verify
+        run: |
+          set -euo pipefail
+          test "$(basename "dist/$ROM_ZIP_NAME")" = "$ROM_ZIP_NAME"
+          unzip -t "dist/$ROM_ZIP_NAME" > /dev/null
+          build_info="$(unzip -p "dist/$ROM_ZIP_NAME" build_info.txt)"
+          grep -Fqx "device=a52sxq" <<< "$build_info"
+          grep -Eq '^version=8\.5\.0-' <<< "$build_info"
+          sha256="$(sha256sum "dist/$ROM_ZIP_NAME" | cut -d ' ' -f 1)"
+          size="$(stat -c '%s' "dist/$ROM_ZIP_NAME")"
+          printf '%s  %s\n' "$sha256" "$ROM_ZIP_NAME" > "dist/$ROM_ZIP_NAME.sha256"
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          echo "size=$size" >> "$GITHUB_OUTPUT"
+          cat "dist/$ROM_ZIP_NAME.sha256"
+
+      - name: Create GitHub release
+        run: |
+          set -euo pipefail
+          tag="zinerom-8.5-a52s-r${RUN_NUMBER}"
+          {
+            echo "ZineROM 8.5 for the Samsung Galaxy A52s 5G (\`a52sxq\` / SM-A528B)."
+            echo
+            echo "- **Maintainer:** @ZineFather"
+            echo "- **System donor:** Galaxy S26 Ultra (SM-S948B, EUX)"
+            echo "- **Android base:** One UI 8.5 / Android 16 (platform SDK 36)"
+            echo "- **Build:** [Actions run ${RUN_NUMBER}](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID})"
+            echo "- **Commit:** \`${HEAD_SHA}\`"
+            echo "- **File:** \`${ROM_ZIP_NAME}\`"
+            echo "- **Size:** ${{ steps.verify.outputs.size }} bytes"
+            echo "- **SHA256:** \`${{ steps.verify.outputs.sha256 }}\`"
+            echo
+            echo "The ZIP passed archive integrity, A52s device identity, and OTA structure checks after download."
+            echo "This release has **not** been boot-tested on A52s hardware; flash at your own risk."
+            echo
+            echo "This is an unofficial community port built on the UN1CA build system and patches, with inherited"
+            echo "One UI porting work from MonsterROM. Upstream authors' credits and licenses are preserved."
+          } > release-notes.md
+          gh release create "$tag" \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "ZineROM 8.5 — Galaxy A52s 5G (build ${RUN_NUMBER})" \
+            --notes-file release-notes.md \
+            --target "$HEAD_SHA" \
+            "dist/$ROM_ZIP_NAME" \
+            "dist/$ROM_ZIP_NAME.sha256"
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets
