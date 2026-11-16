@@ -17,7 +17,7 @@ GPU microcode (firmware/a660_sqe.fw, the same file in both sets, sha256 01cacafc
 processor, so it is the most trusted file here. It matches no file we can check against: stock A52s f911a4ba...
 (header version 0x016dc094), linux-firmware qcom/a660_sqe.fw d222f3fe... (0x016dc112), this one 0x016dc109 - a release
 between the two, consistent with a genuine Qualcomm build, but not provable. Nothing from these sets is used unless the
-owner of the phone picks V@0849 or V@0863 in Settings > K4_UN1CA > UI (default: stock V@0530 untouched).
+owner of the phone picks V@0849 or V@0863 in Settings > ZineROM 8.5 > UI (default: stock V@0530 untouched).
 
 v530_55  stock Samsung, SM-A528B A528BXXSBGYI3 (vendor A528BXXSBGYI3, security patch 2025-09-01, built 2025-09-11)
       libGLESv2_adreno.so: "OpenGL ES 3.2 V@0530.55.1 (GIT@9ad1b67875, Ib48d2dada6, 1746950435) (Date:05/11/25)"

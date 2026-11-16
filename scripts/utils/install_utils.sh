@@ -177,7 +177,7 @@ PRINT_HEADER()
     echo    'ui_print(" ");'
     PRINT_SEPARATOR
     echo -n 'ui_print("'
-    echo -n "ZineUI $ROM_VERSION for $TARGET_NAME"
+    echo -n "ZineROM 8.5 for $TARGET_NAME"
     echo    '");'
     echo    'ui_print("Developer: @ZineFather");'
     echo    'ui_print("Engine: ZineROM Engine");'

@@ -26,7 +26,7 @@ import java.util.zip.ZipFile;
 import io.mesalabs.unica.utils.Utils;
 
 /**
- * Settings > K4_UN1CA > UI > GPU driver > "Add driver…" (action ADD) and "Remove a driver…" (action REMOVE), started
+ * Settings > ZineROM 8.5 > UI > GPU driver > "Add driver…" (action ADD) and "Remove a driver…" (action REMOVE), started
  * from unica_ui_settings.xml. A translucent activity that only shows dialogs, so the picker result comes back here
  * and not to the settings page.
  * Add: system file picker -> the zip is copied to /data/k4gpu/incoming/.tmp-*, the driver files are extracted in the

@@ -11,7 +11,7 @@ VERSION_PATCH=0
 # Version name
 ROM_VERSION="${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}"
 # A target with its own version file (target/<codename>/version) uses that instead of this base default, so the zip
-# name, legacy ro.unica.version compatibility property, and installer banner show the target's ZineUI release.
+# name, legacy ro.unica.version compatibility property, and installer banner show the target's ZineROM release.
 # gen_config_file sources this script with the target codename as $1.
 K4_TARGET_VERSION="$(tr -d '[:space:]' < "$SRC_DIR/target/${TARGET_CODENAME:-$1}/version" 2> /dev/null)"
 [ "$K4_TARGET_VERSION" ] && ROM_VERSION="$K4_TARGET_VERSION"

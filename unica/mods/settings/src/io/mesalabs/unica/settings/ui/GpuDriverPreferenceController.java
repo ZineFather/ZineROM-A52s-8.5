@@ -20,7 +20,7 @@ import java.util.List;
 import io.mesalabs.unica.utils.Utils;
 
 /**
- * Settings > K4_UN1CA > UI > GPU driver (unica_ui_settings.xml: k4_gpu_driver_active, k4_gpu_driver,
+ * Settings > ZineROM 8.5 > UI > GPU driver (unica_ui_settings.xml: k4_gpu_driver_active, k4_gpu_driver,
  * k4_gpu_driver_restart, k4_gpu_driver_add, k4_gpu_driver_remove).
  *
  * Only shown when the target ships a selector (ro.k4.gpu_drivers = "<default> <alternative>...", e.g.

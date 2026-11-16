@@ -1,6 +1,6 @@
-# ZineUI 8.5 — Galaxy A52s 5G
+# ZineROM 8.5 — Galaxy A52s 5G
 
-![ZineUI blue Z mark](readme-res/banner.png)
+![ZineROM 8.5 blue Z mark](readme-res/banner.png)
 
 **Device:** Samsung Galaxy A52s 5G (`a52sxq`, `SM-A528B`, Snapdragon 778G / SM7325)<br>
 **Maintainer:** `@ZineFather`<br>
@@ -28,12 +28,12 @@ The A52s device-side base requires the appropriate `SM-A528B` BIT 5 firmware, an
 
 The full build is intentionally manual and is not part of the push/PR checks. The quick CI workflow runs static validation only; it does not download firmware or compile a ROM.
 
-1. Use the `manus/zinerom85-phase2` branch containing this workflow and target configuration.
-2. In GitHub, open **Actions → Build ZineUI 8.5 (Galaxy A52s)** and select **Run workflow**.
-3. The workflow checks out with shallow history, frees runner disk space, builds dependencies, downloads and validates the pinned firmware, extracts it, then builds the ROM. It does not run a full build in the developer sandbox.
-4. ROM artifacts are uploaded only if the repository is private. Upload is deliberately suppressed for public repositories because the flashable package contains firmware-derived proprietary files.
+1. Use the `zinerom-8.5-a52s` branch. It is the single unified branch for the A52s port; do not switch branches to build.
+2. In GitHub, open **Actions → Build ZineROM 8.5 (Galaxy A52s)** and select **Run workflow**.
+3. The workflow checks out the unified branch recursively, expands runner disk space, builds dependencies, downloads and validates the pinned donor and target firmware, extracts them, then builds the ROM.
+4. Exactly one flashable ZIP (`ZineROM_8.5_A52s_S26U.zip`) is uploaded in the Actions artifact `ZineROM-8.5-A52s-S26U`, with its SHA256 recorded in the run summary. A successful build also creates a GitHub release through the release workflow.
 
-GitHub only exposes `workflow_dispatch` after the workflow file is present on the repository's default branch. If the action is not listed, merge this branch's workflow into the intended default branch first. A successful compile alone is not evidence of bootability.
+GitHub only exposes `workflow_dispatch` after the workflow file is present on the repository's default branch. The unified `zinerom-8.5-a52s` branch is the default branch; if the action is not listed, verify the repository's default-branch setting first. A successful compile alone is not evidence of bootability.
 
 ## Port status and preserved work
 
@@ -43,9 +43,9 @@ The source feature constants inherited from the S26 Ultra port are marked for re
 
 ## Project background and credits
 
-ZineUI is an unofficial community port based on the [UN1CA](https://github.com/salvogiangri/UN1CA) build system and patches, with inherited One UI porting work from [MonsterROM](https://github.com/devcore94/MonsterROM). It is not affiliated with or endorsed by those projects. Preserve upstream authors' credits and applicable licenses when redistributing, and report ZineUI-specific issues to this repository.
+ZineROM 8.5 is an unofficial community port built by **ZineFather** on the [UN1CA](https://github.com/salvogiangri/UN1CA) build system and patches, with inherited One UI porting work from [MonsterROM](https://github.com/devcore94/MonsterROM). It is not affiliated with or endorsed by those projects. Preserve upstream authors' credits and applicable licenses when redistributing, and report ZineROM-specific issues to this repository.
 
-Legacy `unica` package/resource names and `k4` property identifiers remain where required for Settings, updater and build-system compatibility. They are internal compatibility details; the visible ROM identity is **ZineUI 8.5**.
+Legacy `unica` package/resource names and `k4` property identifiers remain where required for Settings, updater and build-system compatibility. They are internal compatibility details; the visible ROM identity is **ZineROM 8.5** by **ZineFather**.
 
 ## Licensing
 

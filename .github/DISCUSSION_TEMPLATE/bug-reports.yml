@@ -9,11 +9,11 @@ body:
         </p>
 
         Thank you for your interest in the project. To make it easier for us to help you, please fill any required information below.
-        Make sure not to submit a duplicate bug report, search for existing bug reports [here](https://github.com/salvogiangri/UN1CA/discussions/categories/bug-reports).
+        Make sure not to submit a duplicate bug report, search for existing reports [here](https://github.com/ZineFather/ZineROM8.5-A52s/issues).
   - type: input
     attributes:
-      label: "UN1CA version:"
-      placeholder: 2.0.0-07d0046
+      label: "ZineROM version:"
+      placeholder: 8.5.0-abcdef0
     validations:
       required: true
   - type: input

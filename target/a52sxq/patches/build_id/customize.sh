@@ -5,7 +5,7 @@ FINGERPRINT="$(sed -E "s|^([^:]*:[^:]*):(.*)$|\1.k4$(date -u +%Y%m%d%H%M):\2|" <
 SET_PROP "odm" "ro.odm.build.fingerprint" "$FINGERPRINT"
 unset FINGERPRINT
 
-# Human-readable ZineUI identity: target/a52sxq/version holds the One UI release version. Keep legacy ro.k4.* keys
+# Human-readable ZineROM identity: target/a52sxq/version holds the One UI release version. Keep legacy ro.k4.* keys
 # because inherited Settings code reads them, and mirror the public ROM metadata under ro.zineui.*.
 K4_VERSION="$(tr -d '[:space:]' < "$SRC_DIR/target/$TARGET_CODENAME/version" 2> /dev/null)"
 if [ "$K4_VERSION" ]; then
@@ -20,11 +20,11 @@ if [ "$K4_VERSION" ]; then
     SET_PROP "system" "ro.zineui.developer" "@ZineFather"
     SET_PROP "system" "ro.zineui.engine" "ZineROM Engine"
     # shown by the Settings "ROM version" row (settings mod ROMVersionPreferenceController)
-    SET_PROP "system" "ro.k4.rom_name" "ZineUI One UI ${K4_VERSION} (Galaxy A52s 5G)"
-    SET_PROP "system" "ro.zineui.rom_name" "ZineUI One UI ${K4_VERSION} (Galaxy A52s 5G)"
+    SET_PROP "system" "ro.k4.rom_name" "ZineROM 8.5 (Galaxy A52s 5G)"
+    SET_PROP "system" "ro.zineui.rom_name" "ZineROM 8.5 (Galaxy A52s 5G)"
     # the source defines ro.build.display.id in both system and product; init's merged map lets product win
     for part in system product; do
-        SET_PROP "$part" "ro.build.display.id" "ZineUI_A52s_OneUI${K4_VERSION}.${K4_TAG} ($(GET_PROP "system" "ro.build.id"))"
+        SET_PROP "$part" "ro.build.display.id" "ZineROM-A52s-8.5.${K4_TAG} ($(GET_PROP "system" "ro.build.id"))"
     done
     unset part
 fi
