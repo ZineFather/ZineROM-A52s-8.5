@@ -92,7 +92,7 @@ fi
 #     it is set in unica/configs/version.sh.
 #
 #   ROM_BUILD_TIMESTAMP
-#     Integer containing the build timestamp in seconds, this is used by the ZineUI Updates app.
+#     Integer containing the build timestamp in seconds, this is used by the ZineROM 8.5 Updates app.
 #     Defaults to the current time of execution of the script.
 #
 #   [SOURCE/TARGET]_FIRMWARE
@@ -506,6 +506,7 @@ fi
         echo "TARGET_ASSERT_MODEL=\"\""
     fi
     GET_BUILD_VAR "TARGET_FIRMWARE"
+    GET_BUILD_VAR "TARGET_FIRMWARE_VERSION" "none"
     if [ "${#TARGET_EXTRA_FIRMWARES[@]}" -ge 1 ]; then
         echo "TARGET_EXTRA_FIRMWARES=\"$(IFS=":"; printf '%s' "${TARGET_EXTRA_FIRMWARES[*]}")\""
     else

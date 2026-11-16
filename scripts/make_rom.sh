@@ -219,7 +219,7 @@ fi
 
 if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
     if [[ "$TARGET_CODENAME" == "a52sxq" ]]; then
-        ZIP_FILE_NAME="ZineUI_A52s_OneUI"
+        ZIP_FILE_NAME="ZineROM_A52s_"
     else
         ZIP_FILE_NAME="${TARGET_CODENAME}_"
     fi
@@ -244,8 +244,16 @@ if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
     fi
 
     if $BUILD_FLASHABLE_ZIP; then
+        # The flashable-zip builder only needs the target-files zip. Hosted CI runners have a small
+        # build volume, so release the extracted firmware, work tree and APK staging area first.
+        if [ -n "$GITHUB_ACTIONS" ]; then
+            LOG "- Freeing disk space before packaging"
+            rm -rf "$FW_DIR" "$WORK_DIR" "$APKTOOL_DIR" "$TMP_DIR"
+        fi
+
         LOG_STEP_IN true "Creating flashable zip"
-        "$SRC_DIR/scripts/build_flashable_zip.sh" "$OUT_DIR/$ZIP_FILE_NAME" || exit 1
+        FLASHABLE_ZIP_NAME="ZineROM_8.5_A52s_S26U.zip"
+        "$SRC_DIR/scripts/build_flashable_zip.sh" --output "$OUT_DIR/$FLASHABLE_ZIP_NAME" "$OUT_DIR/$ZIP_FILE_NAME" || exit 1
         LOG_STEP_OUT
     fi
 fi
