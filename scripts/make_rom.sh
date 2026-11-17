@@ -200,6 +200,13 @@ if $BUILD_ROM; then
         LOG_STEP_IN true "Verifying rebuilt dex files with the ART verifier"
         "$SRC_DIR/scripts/internal/check_dex_verify.sh" || exit 1
         LOG_STEP_OUT
+
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then
+            # The rebuilt APKs are already in WORK_DIR; the decompiled staging area is not read again.
+            # On a 72 GB runner this frees several GB before the target-files image is written.
+            LOG "- Freeing APK staging area after dex verification"
+            rm -rf "$APKTOOL_DIR"
+        fi
     fi
 
     LOG_STEP_IN true "Regenerating boot image profile"
@@ -218,6 +225,18 @@ if $BUILD_ROM; then
 fi
 
 if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        # create_target_files_zip.sh only needs the stock fingerprints from the firmware trees.
+        # Cache them so the ~15 GB extracted firmware can be released before the image is built.
+        LOG "- Caching stock fingerprints before releasing the firmware"
+        SOURCE_FINGERPRINT="$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/build.prop" "ro.system.build.fingerprint")"
+        SOURCE_FINGERPRINT="${SOURCE_FINGERPRINT//$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/build.prop" "ro.build.product")/$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/vendor/build.prop" "ro.product.vendor.device")}"
+        TARGET_FINGERPRINT="$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.system.build.fingerprint")"
+        TARGET_FINGERPRINT="${TARGET_FINGERPRINT//$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.build.product")/$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/vendor/build.prop" "ro.product.vendor.device")}"
+        export SOURCE_FINGERPRINT TARGET_FINGERPRINT
+        rm -rf "$FW_DIR"
+    fi
+
     if [[ "$TARGET_CODENAME" == "a52sxq" ]]; then
         ZIP_FILE_NAME="ZineROM_A52s_"
     else
@@ -246,7 +265,7 @@ if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
     if $BUILD_FLASHABLE_ZIP; then
         # The flashable-zip builder only needs the target-files zip. Hosted CI runners have a small
         # build volume, so release the extracted firmware, work tree and APK staging area first.
-        if [ -n "$GITHUB_ACTIONS" ]; then
+        if [ -n "${GITHUB_ACTIONS:-}" ]; then
             LOG "- Freeing disk space before packaging"
             rm -rf "$FW_DIR" "$WORK_DIR" "$APKTOOL_DIR" "$TMP_DIR"
         fi

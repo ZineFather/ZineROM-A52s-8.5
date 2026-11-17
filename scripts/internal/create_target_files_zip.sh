@@ -56,20 +56,26 @@ GENERATE_BUILD_INFO()
 
     local SOURCE_FIRMWARE_PATH
     local TARGET_FIRMWARE_PATH
-    local SOURCE_FINGERPRINT
-    local TARGET_FINGERPRINT
+    local SOURCE_FINGERPRINT_VALUE="${SOURCE_FINGERPRINT:-}"
+    local TARGET_FINGERPRINT_VALUE="${TARGET_FINGERPRINT:-}"
 
     SOURCE_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$SOURCE_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$SOURCE_FIRMWARE")"
     TARGET_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$TARGET_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$TARGET_FIRMWARE")"
 
-    SOURCE_FINGERPRINT="$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/build.prop" "ro.system.build.fingerprint")"
-    SOURCE_FINGERPRINT="${SOURCE_FINGERPRINT//$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/build.prop" "ro.build.product")/$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/vendor/build.prop" "ro.product.vendor.device")}"
-    TARGET_FINGERPRINT="$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.system.build.fingerprint")"
-    TARGET_FINGERPRINT="${TARGET_FINGERPRINT//$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.build.product")/$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/vendor/build.prop" "ro.product.vendor.device")}"
+    # make_rom.sh caches these before releasing FW_DIR on CI.
+    if [ -z "$SOURCE_FINGERPRINT_VALUE" ]; then
+        SOURCE_FINGERPRINT_VALUE="$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/build.prop" "ro.system.build.fingerprint")"
+        SOURCE_FINGERPRINT_VALUE="${SOURCE_FINGERPRINT_VALUE//$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/system/system/build.prop" "ro.build.product")/$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/vendor/build.prop" "ro.product.vendor.device")}"
+    fi
+    if [ -z "$TARGET_FINGERPRINT_VALUE" ]; then
+        TARGET_FINGERPRINT_VALUE="$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.system.build.fingerprint")"
+        TARGET_FINGERPRINT_VALUE="${TARGET_FINGERPRINT_VALUE//$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/system/system/build.prop" "ro.build.product")/$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/vendor/build.prop" "ro.product.vendor.device")}"
+    fi
 
     {
         echo -n "device="
         [ "$(GET_PROP "system" "ro.unica.device")" ] && GET_PROP "system" "ro.unica.device" || echo "$TARGET_CODENAME"
+        # shellcheck disable=SC2128
         [ "$TARGET_ASSERT_MODEL" ] && echo "model=${TARGET_ASSERT_MODEL//:/;}"
         echo "name=$TARGET_NAME"
         echo -n "version="
@@ -81,8 +87,8 @@ GENERATE_BUILD_INFO()
         echo "build_incremental=$(GET_PROP "system" "ro.build.version.incremental")"
         echo "build_date=$(GET_PROP "system" "ro.build.date.utc")"
         echo "security_patch=$(GET_PROP "system" "ro.build.version.security_patch")"
-        echo "source_fingerprint=$SOURCE_FINGERPRINT"
-        echo "target_fingerprint=$TARGET_FINGERPRINT"
+        echo "source_fingerprint=$SOURCE_FINGERPRINT_VALUE"
+        echo "target_fingerprint=$TARGET_FINGERPRINT_VALUE"
         echo "use_dynamic_partitions=$TARGET_USE_DYNAMIC_PARTITIONS"
         if $TARGET_USE_DYNAMIC_PARTITIONS; then
             echo "super_partition_size=$TARGET_SUPER_PARTITION_SIZE"
