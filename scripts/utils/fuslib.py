@@ -59,7 +59,29 @@ class FUSClient:
         self.nonce = ""
         self.auth = ""
         self.sess = requests.Session()
+        self.info = None
         self._request("NF_SmartDownloadGenerateNonce.do")
+
+    def authorize(self, info=None):
+        """Generate a fresh nonce and (re)authorize the current binary.
+
+        Smart FUS nonces expire while a multi-gigabyte member is being written, so
+        the client must refresh authorization between members and mid-download.
+        """
+        if info is not None:
+            self.info = info
+        self._request("NF_SmartDownloadGenerateNonce.do")
+        if self.info is not None:
+            self._request(
+                "NF_SmartDownloadBinaryInitForMass.do",
+                init_request(
+                    self.info["BINARY_NAME"],
+                    self.info["version"],
+                    self.info["model_type"],
+                    self.info["region"],
+                    self.nonce,
+                ),
+            )
 
     def _headers(self):
         return {
@@ -80,7 +102,7 @@ class FUSClient:
         resp.raise_for_status()
         return resp.text
 
-    def downloadfile(self, filename, start=0):
+    def _download_headers(self, start):
         headers = {
             "Authorization": 'FUS nonce="%s", signature="%s", nc="", type="", realm="", newauth="1"'
             % (self.nonce, self.auth),
@@ -88,12 +110,25 @@ class FUSClient:
         }
         if start > 0:
             headers["Range"] = "bytes=%d-" % start
-        resp = self.sess.get(
-            DOWNLOAD_HOST + "?file=" + filename,
-            headers=headers,
-            stream=True,
-            timeout=(30, 600),
-        )
+        return headers
+
+    def downloadfile(self, filename, start=0, auth_retries=2):
+        for attempt in range(auth_retries + 1):
+            resp = self.sess.get(
+                DOWNLOAD_HOST + "?file=" + filename,
+                headers=self._download_headers(start),
+                stream=True,
+                timeout=(30, 600),
+            )
+            if resp.status_code == 401 and attempt < auth_retries and self.info is not None:
+                resp.close()
+                log(
+                    "FUS authorization expired; refreshing session (%d/%d)"
+                    % (attempt + 1, auth_retries)
+                )
+                self.authorize()
+                continue
+            break
         resp.raise_for_status()
         if start > 0 and resp.status_code != 206:
             resp.close()
@@ -388,16 +423,7 @@ def main():
 
     client = FUSClient()
     info = get_info(client, args.version, args.model, args.region)
-    client._request(
-        "NF_SmartDownloadBinaryInitForMass.do",
-        init_request(
-            info["BINARY_NAME"],
-            info["version"],
-            info["model_type"],
-            info["region"],
-            client.nonce,
-        ),
-    )
+    client.authorize(info)
 
     if args.json or args.list or not args.out_dir:
         out = {k: v for k, v in info.items() if k not in ("key", "__status__")}

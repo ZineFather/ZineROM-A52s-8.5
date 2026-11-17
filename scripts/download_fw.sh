@@ -204,7 +204,16 @@ for i in "${FIRMWARES[@]}"; do
         --version "$SELECTED_FIRMWARE" \
         --out-dir "$ODIN_DIR/${MODEL}_${CSC}" \
         --members "$MEMBERS" || exit 1
-    )
+    ) || exit 1
+
+    # Do not mark a partially downloaded package as complete: extract_fw.sh trusts
+    # the .downloaded marker and would otherwise fail later with a missing member.
+    for MEMBER in ${MEMBERS//,/ }; do
+        if ! find "$ODIN_DIR/${MODEL}_${CSC}" -maxdepth 1 -type f -name "${MEMBER}_*.md5" -print -quit | grep -q .; then
+            LOGE "Expected $MEMBER package was not downloaded for $MODEL/$CSC"
+            exit 1
+        fi
+    done
 
     VERIFY_ODIN_PACKAGES
 
