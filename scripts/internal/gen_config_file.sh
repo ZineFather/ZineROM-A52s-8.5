@@ -66,12 +66,12 @@ fi
 # This A52s port is tied to the S26 Ultra One UI 8.5 / Android 16 source image.
 # Do not let a future FUS update or a stale SDK override silently restore the Android 17 donor.
 if [[ "$TARGET_CODENAME" == "a52sxq" ]]; then
-    [[ "$SOURCE_FIRMWARE" == "SM-S948B/EUX/"* ]] || {
+    [[ "$SOURCE_FIRMWARE" == "SM-S948B/EUX" ]] || {
         LOGE "a52sxq requires the pinned S26 Ultra SM-S948B/EUX donor"
         exit 1
     }
-    [[ "$SOURCE_FIRMWARE_VERSION" == "S948BXXS4AZHL/S948BOXM4AZHL/CP36080667/S948BXXS4AZHL" ]] || {
-        LOGE "a52sxq requires the S26 Ultra Android 16 One UI 8.5 AP/CSC/CP/BL tuple S948BXXS4AZHL/S948BOXM4AZHL/CP36080667/S948BXXS4AZHL"
+    [[ "$SOURCE_FIRMWARE_VERSION" == "S948BXXS4AZHL/S948BOXM4AZHL/S948BXXS4AZHL/S948BXXS4AZHL" ]] || {
+        LOGE "a52sxq requires the S26 Ultra Android 16 One UI 8.5 AP/CSC/CP/BL tuple S948BXXS4AZHL/S948BOXM4AZHL/S948BXXS4AZHL/S948BXXS4AZHL"
         exit 1
     }
     [[ "$SOURCE_PLATFORM_SDK_VERSION" == "36" ]] || {
@@ -96,13 +96,13 @@ fi
 #     Defaults to the current time of execution of the script.
 #
 #   [SOURCE/TARGET]_FIRMWARE
-#     String containing the source/target device firmware to use in the format of "Model number/CSC/IMEI".
-#     IMEI number is necessary to fetch the firmware from FUS, alternatively the device serial number can be used.
+#     String containing the source/target device firmware to use in the format of "Model number/CSC".
+#     Smart FUS does not require an IMEI or serial number; a legacy "Model number/CSC/IMEI" value is still accepted.
 #
 #   [SOURCE/TARGET]_EXTRA_FIRMWARES
 #     If defined, this set of extra devices firmwares will be downloaded/extracted when running `download_fw`/`extract_fw`
 #     along with the ones set in [SOURCE/TARGET]_FIRMWARE.
-#     This variable must be set as a string array in bash syntax, with each string element having the format of "Model number/CSC/IMEI".
+#     This variable must be set as a string array in bash syntax, with each string element having the format of "Model number/CSC".
 #     Please note that due to bash limitations the variable will be stored as a string with each item delimited using ":".
 #
 #     Example:
