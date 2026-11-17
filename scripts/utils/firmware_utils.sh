@@ -68,18 +68,19 @@ EXTRACT_FILE_FROM_TAR()
     [ -f "$FW_DIR/${MODEL}_${CSC}/$FILE.ext4" ] && rm -rf "$FW_DIR/${MODEL}_${CSC}/$FILE.ext4"
     [ -f "$FW_DIR/${MODEL}_${CSC}/$FILE.lz4" ] && rm -rf "$FW_DIR/${MODEL}_${CSC}/$FILE.lz4"
 
+    local DEST="$FW_DIR/${MODEL}_${CSC}/$FILE"
+
     if FILE_EXISTS_IN_TAR "$TAR" "$FILE"; then
         LOG "- Extracting $FILE..."
-        EVAL "tar xf \"$TAR\" -C \"$FW_DIR/${MODEL}_${CSC}\" \"$FILE\"" || return 1
+        EVAL "tar --occurrence=1 -xOf \"$TAR\" \"$FILE\" > \"$DEST\"" || return 1
     elif FILE_EXISTS_IN_TAR "$TAR" "$FILE.ext4"; then
         LOG "- Extracting $FILE.ext4..."
-        EVAL "tar xf \"$TAR\" -C \"$FW_DIR/${MODEL}_${CSC}\" \"$FILE.ext4\"" || return 1
-        EVAL "mv -f \"$FW_DIR/${MODEL}_${CSC}/$FILE.ext4\" \"$FW_DIR/${MODEL}_${CSC}/$FILE\"" || return 1
+        EVAL "tar --occurrence=1 -xOf \"$TAR\" \"$FILE.ext4\" > \"$DEST\"" || return 1
     elif FILE_EXISTS_IN_TAR "$TAR" "$FILE.lz4"; then
-        LOG "- Extracting $FILE.lz4..."
-        EVAL "tar xf \"$TAR\" -C \"$FW_DIR/${MODEL}_${CSC}\" \"$FILE.lz4\"" || return 1
-        LOG "- Decompressing $FILE.lz4..."
-        EVAL "lz4 -d --rm \"$FW_DIR/${MODEL}_${CSC}/$FILE.lz4\" \"$FW_DIR/${MODEL}_${CSC}/$FILE\"" || return 1
+        # Stream the compressed member straight into lz4. Extracting the .lz4 file first would temporarily
+        # need both the compressed member and the decompressed image on the runner's small build volume.
+        LOG "- Extracting and decompressing $FILE.lz4..."
+        EVAL "tar --occurrence=1 -xOf \"$TAR\" \"$FILE.lz4\" | lz4 -d - \"$DEST\"" || return 1
     fi
 
     return 0
@@ -109,8 +110,8 @@ GET_LATEST_FIRMWARE()
 
 # PARSE_FIRMWARE_STRING <string>
 # Parses the supplied string and stores each value in MODEL/CSC/IMEI/SERIAL_NO variables.
-# - The supplied string must be in the following format: <MODEL>/<CSC>/<IMEI/SN>
-# - IMEI/SN that matches the given model is required to download the firmware from FUS
+# - The canonical format is <MODEL>/<CSC>. Smart FUS does not use an IMEI or serial number.
+# - A legacy third field (<MODEL>/<CSC>/<IMEI|SN>) is accepted for compatibility, but it is not required.
 PARSE_FIRMWARE_STRING()
 {
     local STRING="$1"
@@ -135,17 +136,19 @@ PARSE_FIRMWARE_STRING()
         return 1
     fi
 
+    IMEI=""
+    SERIAL_NO=""
+
     local THIRD
     THIRD="$(cut -d "/" -f 3 -s <<< "$STRING")"
     if [ ! "$THIRD" ]; then
-        LOGE "No IMEI/SN value found in \"$STRING\""
-        return 1
+        return 0
     elif [[ "${#THIRD}" == "11" ]] && [[ "$THIRD" == "R"* ]]; then
         # shellcheck disable=SC2034
         SERIAL_NO="$THIRD"
     elif [[ "${#THIRD}" -ge "8" ]] && [[ "${#THIRD}" -le "15" ]] && [[ "$THIRD" =~ ^[+-]?[0-9]+$ ]]; then
+        # Legacy samloader accepted a TAC (8 digits) or a full IMEI. Smart FUS ignores this value.
         # shellcheck disable=SC2034
-        # Allow uncomplete IMEIs as samloader can generate them by providing the first 8 numbers (TAC)
         IMEI="$THIRD"
     else
         LOGE "No valid IMEI/SN in \"$STRING\": $THIRD"

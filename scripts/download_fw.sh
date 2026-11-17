@@ -12,11 +12,9 @@ FIRMWARES=()
 FIRMWARE_VERSIONS=()
 MODEL=""
 CSC=""
-IMEI=""
-SERIAL_NO=""
 LATEST_FIRMWARE=""
 SELECTED_FIRMWARE=""
-ZIP_FILE=""
+DOWNLOADED_FIRMWARE=""
 
 PREPARE_SCRIPT()
 {
@@ -190,24 +188,23 @@ for i in "${FIRMWARES[@]}"; do
     LOG "- Downloading firmware..."
     [ -f "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" ] && rm -rf "$ODIN_DIR/${MODEL}_${CSC}"
     mkdir -p "$ODIN_DIR/${MODEL}_${CSC}"
-    # Anan's samloader stores its logs in the current working directory, let's move into OUT_DIR just for this time
+
+    # Smart FUS serves one encrypted ZIP per firmware. Only AP is needed for the donor; the target
+    # also needs BL for vbmeta. CP/CSC/USERDATA are unused by extract_fw.sh and cost ~12 GB.
+    MEMBERS="AP,BL"
+    if [[ "$i" == "$SOURCE_FIRMWARE" ]]; then
+        MEMBERS="AP"
+    fi
+
     (
     cd "$OUT_DIR" || exit 1
-    if [ "$FIRMWARE_VERSION" ]; then
-        samloader -m "$MODEL" -r "$CSC" -i "$IMEI" -s "$SERIAL_NO" download -v "$SELECTED_FIRMWARE" -O "$ODIN_DIR/${MODEL}_${CSC}" 1> /dev/null || exit 1
-    else
-        samloader -m "$MODEL" -r "$CSC" -i "$IMEI" -s "$SERIAL_NO" download -O "$ODIN_DIR/${MODEL}_${CSC}" 1> /dev/null || exit 1
-    fi
+    "$TOOLS_DIR/venv/bin/python" "$SRC_DIR/scripts/utils/fuslib.py" \
+        --model "$MODEL" \
+        --region "$CSC" \
+        --version "$SELECTED_FIRMWARE" \
+        --out-dir "$ODIN_DIR/${MODEL}_${CSC}" \
+        --members "$MEMBERS" || exit 1
     )
-
-    ZIP_FILE="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "*.zip" | sort -r | head -n 1)"
-    if [ ! "$ZIP_FILE" ] || [ ! -f "$ZIP_FILE" ]; then
-        LOG "\033[0;31m! Download failed\033[0m"
-        exit 1
-    fi
-
-    LOG "- Extracting $(basename "$ZIP_FILE")..."
-    EVAL "unzip -o \"$ZIP_FILE\" -d \"$ODIN_DIR/${MODEL}_${CSC}\" && rm -rf \"$ZIP_FILE\"" || exit 1
 
     VERIFY_ODIN_PACKAGES
 

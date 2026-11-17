@@ -17,7 +17,10 @@ DOWNLOADED_FIRMWARE=""
 BL_TAR=""
 AP_TAR=""
 
+SOURCE_FIRMWARE_PATH="$(cut -d "/" -f 1 -s <<< "$SOURCE_FIRMWARE")_$(cut -d "/" -f 2 -s <<< "$SOURCE_FIRMWARE")"
+
 TMP_DIR="$(mktemp -d)"
+trap 'fusermount3 -u "$TMP_DIR" &> /dev/null || true; rm -rf "$TMP_DIR"' EXIT
 
 EXTRACT_AVB_BINARIES()
 {
@@ -61,90 +64,117 @@ EXTRACT_KERNEL_BINARIES()
 
 EXTRACT_OS_PARTITIONS()
 {
-    # https://android.googlesource.com/platform/build/+/refs/tags/android-15.0.0_r1/tools/releasetools/common.py#131
-    local FILES="system.img vendor.img product.img system_ext.img odm.img vendor_dlkm.img odm_dlkm.img system_dlkm.img"
+    local FILES="$1"
+    local SUPER_IMAGE="$FW_DIR/${MODEL}_${CSC}/super.img"
+    local METADATA="$FW_DIR/${MODEL}_${CSC}/os_partitions_metadata.txt"
+    local PARTITION_LIST=""
+    local PARTITION
+    local LP_PART
+    local IMAGE
 
     LOG_STEP_IN "- Extracting OS partitions"
 
-    [ -f "$FW_DIR/${MODEL}_${CSC}/os_partitions_metadata.txt" ] && rm -f "$FW_DIR/${MODEL}_${CSC}/os_partitions_metadata.txt"
+    [ -f "$METADATA" ] && rm -f "$METADATA"
 
     if FILE_EXISTS_IN_TAR "$AP_TAR" "super.img" || FILE_EXISTS_IN_TAR "$AP_TAR" "super.img.lz4"; then
+        # Stream super.img out of the tar, then delete the AP tar before unsparsing. Keeping the
+        # ~15 GB tar next to both the sparse and the unsparse image exceeds the runner's disk.
         EXTRACT_FILE_FROM_TAR "$AP_TAR" "super.img" || exit 1
-        UNSPARSE_IMAGE "$FW_DIR/${MODEL}_${CSC}/super.img" || exit 1
+        rm -f "$AP_TAR"
+        UNSPARSE_IMAGE "$SUPER_IMAGE" || exit 1
 
         LOG "- Unpacking super.img..."
+        STORE_OS_PARTITION_METADATA "$SUPER_IMAGE"
 
-        STORE_OS_PARTITION_METADATA "$FW_DIR/${MODEL}_${CSC}/super.img"
+        PARTITION_LIST="$(grep "partition_list" "$METADATA" | cut -d "=" -f 2 -s)"
 
-        # shellcheck disable=SC2013
-        for p in $(grep "partition_list" "$FW_DIR/${MODEL}_${CSC}/os_partitions_metadata.txt" | cut -d "=" -f 2 -s); do
-            if grep -q "virtual_ab" "$FW_DIR/${MODEL}_${CSC}/os_partitions_metadata.txt"; then
-                # In Virtual A/B devices only the A slot is filled
-                EVAL "lpunpack -p \"${p}_a\" \"$FW_DIR/${MODEL}_${CSC}/super.img\" \"$FW_DIR/${MODEL}_${CSC}\"" || exit 1
-                mv -f "$FW_DIR/${MODEL}_${CSC}/${p}_a.img" "$FW_DIR/${MODEL}_${CSC}/${p}.img"
-            else
-                EVAL "lpunpack -p \"${p}\" \"$FW_DIR/${MODEL}_${CSC}/super.img\" \"$FW_DIR/${MODEL}_${CSC}\"" || exit 1
+        for PARTITION in $FILES; do
+            if ! grep -qw "$PARTITION" <<< "$PARTITION_LIST"; then
+                LOGW "Partition $PARTITION is not present in super.img; skipping"
+                continue
             fi
+
+            if grep -q "virtual_ab" "$METADATA"; then
+                # In Virtual A/B devices only the A slot is filled
+                LP_PART="${PARTITION}_a"
+            else
+                LP_PART="$PARTITION"
+            fi
+
+            LOG "- Extracting $LP_PART.img from super.img..."
+            EVAL "lpunpack -p \"$LP_PART\" \"$SUPER_IMAGE\" \"$FW_DIR/${MODEL}_${CSC}\"" || exit 1
+
+            IMAGE="$FW_DIR/${MODEL}_${CSC}/${LP_PART}.img"
+            if [[ "$LP_PART" != "$PARTITION" ]]; then
+                mv -f "$IMAGE" "$FW_DIR/${MODEL}_${CSC}/${PARTITION}.img" || exit 1
+                IMAGE="$FW_DIR/${MODEL}_${CSC}/${PARTITION}.img"
+            fi
+
+            UNPACK_PARTITION "$IMAGE" "$PARTITION"
         done
 
-        rm -f "$FW_DIR/${MODEL}_${CSC}/super.img"
+        rm -f "$SUPER_IMAGE"
     else
-        for f in $FILES; do
-            EXTRACT_FILE_FROM_TAR "$AP_TAR" "$f" || exit 1
-            [ -f "$FW_DIR/${MODEL}_${CSC}/$f" ] || continue
-            UNSPARSE_IMAGE "$FW_DIR/${MODEL}_${CSC}/$f" || exit 1
-            STORE_OS_PARTITION_METADATA "$FW_DIR/${MODEL}_${CSC}/$f"
+        for PARTITION in $FILES; do
+            EXTRACT_FILE_FROM_TAR "$AP_TAR" "${PARTITION}.img" || exit 1
+
+            IMAGE="$FW_DIR/${MODEL}_${CSC}/${PARTITION}.img"
+            [ -f "$IMAGE" ] || continue
+            UNSPARSE_IMAGE "$IMAGE" || exit 1
+            STORE_OS_PARTITION_METADATA "$IMAGE"
+            UNPACK_PARTITION "$IMAGE" "$PARTITION"
         done
     fi
 
-    local PARTITION
-    for f in $FILES; do
-        PARTITION="${f%.img}"
-
-        [ -f "$FW_DIR/${MODEL}_${CSC}/$f" ] || continue
-
-        LOG "- Unpacking $(basename "$f")..."
-
-        mkdir -p "$FW_DIR/${MODEL}_${CSC}/$PARTITION"
-        fusermount3 -u "$TMP_DIR" &> /dev/null
-        if [[ "$(GET_IMAGE_FILE_SYSTEM "$FW_DIR/${MODEL}_${CSC}/$f")" == "erofs" ]]; then
-            EVAL "fuse.erofs \"$FW_DIR/${MODEL}_${CSC}/$f\" \"$TMP_DIR\"" || exit 1
-        else
-            EVAL "fuse2fs -o ro,fakeroot \"$FW_DIR/${MODEL}_${CSC}/$f\" \"$TMP_DIR\"" || exit 1
-        fi
-        EVAL "cp -a -T \"$TMP_DIR\" \"$FW_DIR/${MODEL}_${CSC}/$PARTITION\"" || exit 1
-        [ -d "$FW_DIR/${MODEL}_${CSC}/$PARTITION/lost+found" ] && rm -rf "$FW_DIR/${MODEL}_${CSC}/$PARTITION/lost+found"
-
-        LOG "- Generating fs_config/file_context for $(basename "$f")..."
-
-        EVAL "find \"$TMP_DIR\" | xargs -I \"{}\" -P \"$(nproc)\" stat -c \"%n %u %g %a capabilities=0x0\" \"{}\" > \"$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION\"" || exit 1
-        EVAL "find \"$TMP_DIR\" | xargs -I \"{}\" -P \"$(nproc)\" sh -c 'echo \"\$1 \$(getfattr -n security.selinux --only-values -h --absolute-names \"\$1\")\"' \"sh\" \"{}\" > \"$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION\"" || exit 1
-        sort -o "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION" "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION"
-        sort -o "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
-        # https://source.android.com/docs/core/architecture/partitions/system-as-root
-        if [[ "$PARTITION" == "system" ]] && [ -d "$FW_DIR/${MODEL}_${CSC}/system/system" ]; then
-            sed -i -e "s|$TMP_DIR |/ |g" -e "s|$TMP_DIR||g" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
-            sed -i -e "s|$TMP_DIR | |g" -e "s|$TMP_DIR/||g" "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION"
-        else
-            sed -i "s|$TMP_DIR|/$PARTITION|g" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
-            sed -i -e "s|$TMP_DIR | |g" -e "s|$TMP_DIR|$PARTITION|g" "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION"
-        fi
-        sed -i -e "s|\.|\\\.|g" -e "s|\+|\\\+|g" -e "s|\[|\\\[|g" \
-            -e "s|\]|\\\]|g" -e "s|\*|\\\*|g" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
-
-        # TODO a way to determine file capabilities has yet to be found, for now let's set it for the only known files
-        if [ -f "$FW_DIR/${MODEL}_${CSC}/fs_config-system" ]; then
-            grep -q "run-as" "$FW_DIR/${MODEL}_${CSC}/fs_config-system" && \
-                sed -i "$(sed -n "/run-as/=" "$FW_DIR/${MODEL}_${CSC}/fs_config-system") s/0x0/0xc0/g" "$FW_DIR/${MODEL}_${CSC}/fs_config-system"
-            grep -q "simpleperf_app_runner" "$FW_DIR/${MODEL}_${CSC}/fs_config-system" && \
-                sed -i "$(sed -n "/simpleperf_app_runner/=" "$FW_DIR/${MODEL}_${CSC}/fs_config-system") s/0x0/0xc0/g" "$FW_DIR/${MODEL}_${CSC}/fs_config-system"
-        fi
-
-        EVAL "fusermount3 -u \"$TMP_DIR\"" || exit 1
-        rm -f "$FW_DIR/${MODEL}_${CSC}/$f"
-    done
-
     LOG_STEP_OUT
+}
+
+UNPACK_PARTITION()
+{
+    local IMAGE="$1"
+    local PARTITION="$2"
+
+    [ -f "$IMAGE" ] || return 0
+
+    LOG "- Unpacking $(basename "$IMAGE")..."
+
+    mkdir -p "$FW_DIR/${MODEL}_${CSC}/$PARTITION"
+    fusermount3 -u "$TMP_DIR" &> /dev/null
+    if [[ "$(GET_IMAGE_FILE_SYSTEM "$IMAGE")" == "erofs" ]]; then
+        EVAL "fuse.erofs \"$IMAGE\" \"$TMP_DIR\"" || exit 1
+    else
+        EVAL "fuse2fs -o ro,fakeroot \"$IMAGE\" \"$TMP_DIR\"" || exit 1
+    fi
+    EVAL "cp -a -T \"$TMP_DIR\" \"$FW_DIR/${MODEL}_${CSC}/$PARTITION\"" || exit 1
+    [ -d "$FW_DIR/${MODEL}_${CSC}/$PARTITION/lost+found" ] && rm -rf "$FW_DIR/${MODEL}_${CSC}/$PARTITION/lost+found"
+
+    LOG "- Generating fs_config/file_context for $(basename "$IMAGE")..."
+
+    EVAL "find \"$TMP_DIR\" | xargs -I \"{}\" -P \"$(nproc)\" stat -c \"%n %u %g %a capabilities=0x0\" \"{}\" > \"$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION\"" || exit 1
+    EVAL "find \"$TMP_DIR\" | xargs -I \"{}\" -P \"$(nproc)\" sh -c 'echo \"\$1 \$(getfattr -n security.selinux --only-values -h --absolute-names \"\$1\")\"' \"sh\" \"{}\" > \"$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION\"" || exit 1
+    sort -o "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION" "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION"
+    sort -o "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
+    # https://source.android.com/docs/core/architecture/partitions/system-as-root
+    if [[ "$PARTITION" == "system" ]] && [ -d "$FW_DIR/${MODEL}_${CSC}/system/system" ]; then
+        sed -i -e "s|$TMP_DIR |/ |g" -e "s|$TMP_DIR||g" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
+        sed -i -e "s|$TMP_DIR | |g" -e "s|$TMP_DIR/||g" "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION"
+    else
+        sed -i "s|$TMP_DIR|/$PARTITION|g" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
+        sed -i -e "s|$TMP_DIR | |g" -e "s|$TMP_DIR|$PARTITION|g" "$FW_DIR/${MODEL}_${CSC}/fs_config-$PARTITION"
+    fi
+    sed -i -e "s|\.|\\\.|g" -e "s|\+|\\\+|g" -e "s|\[|\\\[|g" \
+        -e "s|\]|\\\]|g" -e "s|\*|\\\*|g" "$FW_DIR/${MODEL}_${CSC}/file_context-$PARTITION"
+
+    # TODO a way to determine file capabilities has yet to be found, for now let's set it for the only known files
+    if [ -f "$FW_DIR/${MODEL}_${CSC}/fs_config-system" ]; then
+        grep -q "run-as" "$FW_DIR/${MODEL}_${CSC}/fs_config-system" && \
+            sed -i "$(sed -n "/run-as/=" "$FW_DIR/${MODEL}_${CSC}/fs_config-system") s/0x0/0xc0/g" "$FW_DIR/${MODEL}_${CSC}/fs_config-system"
+        grep -q "simpleperf_app_runner" "$FW_DIR/${MODEL}_${CSC}/fs_config-system" && \
+            sed -i "$(sed -n "/simpleperf_app_runner/=" "$FW_DIR/${MODEL}_${CSC}/fs_config-system") s/0x0/0xc0/g" "$FW_DIR/${MODEL}_${CSC}/fs_config-system"
+    fi
+
+    EVAL "fusermount3 -u \"$TMP_DIR\"" || exit 1
+    rm -f "$IMAGE"
 }
 
 GET_IMAGE_FILE_SYSTEM()
@@ -416,21 +446,34 @@ for i in "${FIRMWARES[@]}"; do
     BL_TAR="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "BL_$(cut -d "/" -f 1 -s <<< "$DOWNLOADED_FIRMWARE")*.md5" | sort -r | head -n 1)"
     AP_TAR="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "AP_$(cut -d "/" -f 1 -s <<< "$DOWNLOADED_FIRMWARE")*.md5" | sort -r | head -n 1)"
 
-    if [ ! "$BL_TAR" ]; then
-        LOG "\033[0;31m! No BL tar found\033[0m"
-        exit 1
-    elif [ ! "$AP_TAR" ]; then
+    IS_SOURCE=false
+    if [[ "${MODEL}_${CSC}" == "$SOURCE_FIRMWARE_PATH" ]]; then
+        IS_SOURCE=true
+    fi
+
+    if [ ! "$AP_TAR" ]; then
         LOG "\033[0;31m! No AP tar found\033[0m"
+        exit 1
+    elif ! $IS_SOURCE && [ ! "$BL_TAR" ]; then
+        LOG "\033[0;31m! No BL tar found for the target firmware\033[0m"
         exit 1
     fi
 
-    EXTRACT_KERNEL_BINARIES
-    EXTRACT_OS_PARTITIONS
-    EXTRACT_AVB_BINARIES
+    if $IS_SOURCE; then
+        # The donor only contributes system/product/odm/system_ext and a few vendor configs.
+        # Its dlkm partitions, kernel and vbmeta are never read by the A52s build.
+        EXTRACT_OS_PARTITIONS "odm product system system_ext vendor"
+        rm -f "$AP_TAR"
+    else
+        EXTRACT_KERNEL_BINARIES
+        EXTRACT_OS_PARTITIONS "odm_dlkm product system system_dlkm vendor vendor_dlkm"
+        EXTRACT_AVB_BINARIES
+        rm -f "$AP_TAR" "$BL_TAR"
+    fi
 
     echo -n "$DOWNLOADED_FIRMWARE" > "$FW_DIR/${MODEL}_${CSC}/.extracted"
 
-    if [ -n "$GITHUB_ACTIONS" ]; then
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
         rm -rf "$ODIN_DIR/${MODEL}_${CSC}"
     fi
 
