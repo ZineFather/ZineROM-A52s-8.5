@@ -54,6 +54,7 @@ jobs:
             scripts/build_flashable_zip.sh \
             scripts/make_rom.sh \
             scripts/validate_rom_zip.sh \
+            scripts/internal/create_target_files_zip.sh \
             scripts/internal/gen_config_file.sh \
             scripts/internal/regen_boot_profile.sh \
             scripts/tests/firmware_version_test.sh \
@@ -74,10 +75,15 @@ jobs:
           import pathlib
           import py_compile
           files = sorted(pathlib.Path(".").glob("target/a52sxq/**/*.py"))
+          files.append(pathlib.Path("scripts/utils/fuslib.py"))
           for path in files:
               py_compile.compile(str(path), doraise=True, cfile="/tmp/" + path.name + ".pyc")
-          print(f"Validated {len(files)} A52s Python files.")
+          print(f"Validated {len(files)} A52s Python files, including the Smart FUS client.")
           PY
+          python3 -m venv /tmp/fus-venv
+          /tmp/fus-venv/bin/python -m pip install --disable-pip-version-check --quiet requests pycryptodomex
+          /tmp/fus-venv/bin/python scripts/utils/fuslib.py --help > /dev/null
+          echo "Smart FUS client imports and argument parser are valid."
 
       - name: Run firmware tuple regression tests
         shell: bash
@@ -96,10 +102,10 @@ jobs:
           grep -Fq 'TARGET_RIL_FEATURES="onebinary"' target/a52sxq/config.sh
           grep -Fq 'TARGET_SUPER_PARTITION_SIZE=10643046400' target/a52sxq/config.sh
           grep -Fq 'TARGET_QTI_DYNAMIC_PARTITIONS_SIZE=10638852096' target/a52sxq/config.sh
-          grep -Fq 'TARGET_FIRMWARE="SM-A528B/BTU/35259950"' target/a52sxq/config.sh
+          grep -Fq 'TARGET_FIRMWARE="SM-A528B/BTU"' target/a52sxq/config.sh
           grep -Fq 'TARGET_FIRMWARE_VERSION="A528BXXSBGYI3/A528BOXMBGYI3/A528BXXSBGYI3/A528BXXSBGYI3"' target/a52sxq/config.sh
-          grep -Fq 'SOURCE_FIRMWARE="SM-S948B/EUX/' unica/configs/qssi.sh
-          grep -Fq 'SOURCE_FIRMWARE_VERSION="S948BXXS4AZHL/S948BOXM4AZHL/CP36080667/S948BXXS4AZHL"' unica/configs/qssi.sh
+          grep -Fq 'SOURCE_FIRMWARE="SM-S948B/EUX"' unica/configs/qssi.sh
+          grep -Fq 'SOURCE_FIRMWARE_VERSION="S948BXXS4AZHL/S948BOXM4AZHL/S948BXXS4AZHL/S948BXXS4AZHL"' unica/configs/qssi.sh
           grep -Fq 'SOURCE_PLATFORM_SDK_VERSION=36' unica/configs/qssi.sh
           bash -c 'if ! source ./buildenv.sh > /tmp/zinerom-config.log 2>&1; then cat /tmp/zinerom-config.log; exit 1; fi; [[ "$TARGET_CODENAME" == "a52sxq" ]]; [[ "$ROM_VERSION" == 8.5.0-* ]]'
           echo "A52s donor/platform/default-target invariants passed."

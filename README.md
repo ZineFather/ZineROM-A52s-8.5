@@ -17,8 +17,10 @@ The source firmware is pinned to a normalized AP/CSC/CP/BL tuple so a later firm
 
 - AP: `S948BXXS4AZHL`
 - CSC: `S948BOXM4AZHL`
-- CP: `CP36080667`
+- CP: `S948BXXS4AZHL`
 - BL: `S948BXXS4AZHL`
+
+The Samsung CP package is still named `CP_S948BXXS4AZHL_CP36080667_...tar.md5.zip`, but Samsung's Smart FUS endpoint validates the CP component against the PDA value, so the pinned tuple uses `S948BXXS4AZHL` in all four positions. The older `CP36080667` tuple is rejected with status `S01`.
 
 The port config pins platform SDK 36 and a date-based board API value of `202504`; verify the donor's actual `ro.board.api_level` against the extracted image before release. The target remains the Galaxy A52s and retains its own SM7325/Android 14 vendor and BIT 5 boot-firmware requirements. The S26 Ultra is a framework/system donor, **not** a same-SoC donor. Qualcomm/SM7325-specific libraries and existing A52s kernel, thermal, battery, performance, camera and stability adaptations must remain on compatible A52s/A73-family paths rather than being replaced with S26 Ultra hardware blobs.
 
@@ -30,8 +32,8 @@ The full build is intentionally manual and is not part of the push/PR checks. Th
 
 1. Use the `zinerom-8.5-a52s` branch. It is the single unified branch for the A52s port; do not switch branches to build.
 2. In GitHub, open **Actions → Build ZineROM 8.5 (Galaxy A52s)** and select **Run workflow**.
-3. The workflow checks out the unified branch recursively, expands runner disk space, builds dependencies, downloads and validates the pinned donor and target firmware, extracts them, then builds the ROM.
-4. Exactly one flashable ZIP (`ZineROM_8.5_A52s_S26U.zip`) is uploaded in the Actions artifact `ZineROM-8.5-A52s-S26U`, with its SHA256 recorded in the run summary. A successful build also creates a GitHub release through the release workflow.
+3. The workflow checks out the unified branch recursively, removes unused runner software, builds dependencies, downloads and validates the pinned donor and target firmware over Samsung Smart FUS, extracts only the partitions the port needs, then builds the ROM.
+4. Exactly one flashable ZIP (`ZineROM_8.5_A52s_S26U.zip`) is uploaded in the Actions artifact `ZineROM-8.5-A52s-S26U`, with its SHA256 recorded in the run summary. A successful build also creates a GitHub release through the release workflow. GitHub caps release assets at 2 GiB per file, so when the ZIP is larger the release links the single Actions artifact and attaches the SHA256 rather than splitting the ZIP.
 
 GitHub only exposes `workflow_dispatch` after the workflow file is present on the repository's default branch. The unified `zinerom-8.5-a52s` branch is the default branch; if the action is not listed, verify the repository's default-branch setting first. A successful compile alone is not evidence of bootability.
 

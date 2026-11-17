@@ -67,17 +67,30 @@ jobs:
         run: |
           set -euo pipefail
           tag="zinerom-8.5-a52s-r${RUN_NUMBER}"
+          size="${{ steps.verify.outputs.size }}"
+          sha256="${{ steps.verify.outputs.sha256 }}"
+          artifact_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}"
           {
             echo "ZineROM 8.5 for the Samsung Galaxy A52s 5G (\`a52sxq\` / SM-A528B)."
             echo
             echo "- **Maintainer:** @ZineFather"
             echo "- **System donor:** Galaxy S26 Ultra (SM-S948B, EUX)"
             echo "- **Android base:** One UI 8.5 / Android 16 (platform SDK 36)"
-            echo "- **Build:** [Actions run ${RUN_NUMBER}](https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID})"
+            echo "- **Build:** [Actions run ${RUN_NUMBER}](${artifact_url})"
             echo "- **Commit:** \`${HEAD_SHA}\`"
             echo "- **File:** \`${ROM_ZIP_NAME}\`"
-            echo "- **Size:** ${{ steps.verify.outputs.size }} bytes"
-            echo "- **SHA256:** \`${{ steps.verify.outputs.sha256 }}\`"
+            echo "- **Size:** ${size} bytes"
+            echo "- **SHA256:** \`${sha256}\`"
+            echo
+            if (( size <= 2147483648 )); then
+              echo "The validated ZIP is attached to this release. The matching \`.sha256\` file is attached as well."
+            else
+              echo "The validated ZIP is larger than GitHub's 2 GiB per-file release-asset limit, so it is hosted as the single Actions artifact for this build:"
+              echo
+              echo "[Download ${ROM_ZIP_NAME} from the Actions run](${artifact_url})"
+              echo
+              echo "The matching \`.sha256\` file is attached to this release."
+            fi
             echo
             echo "The ZIP passed archive integrity, A52s device identity, and OTA structure checks after download."
             echo "This release has **not** been boot-tested on A52s hardware; flash at your own risk."
@@ -89,7 +102,18 @@ jobs:
             --repo "$GITHUB_REPOSITORY" \
             --title "ZineROM 8.5 — Galaxy A52s 5G (build ${RUN_NUMBER})" \
             --notes-file release-notes.md \
-            --target "$HEAD_SHA" \
-            "dist/$ROM_ZIP_NAME" \
-            "dist/$ROM_ZIP_NAME.sha256"
+            --target "$HEAD_SHA"
+          # Release assets are capped at 2 GiB per file. Keep exactly one ROM ZIP in the build artifact;
+          # attach the ZIP directly only when it fits, otherwise attach the checksum and link the artifact.
+          if (( size <= 2147483648 )); then
+            gh release upload "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              "dist/$ROM_ZIP_NAME" \
+              "dist/$ROM_ZIP_NAME.sha256"
+          else
+            echo "ZIP is ${size} bytes, above the 2 GiB release-asset limit; linking the Actions artifact instead."
+            gh release upload "$tag" \
+              --repo "$GITHUB_REPOSITORY" \
+              "dist/$ROM_ZIP_NAME.sha256"
+          fi
           gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets

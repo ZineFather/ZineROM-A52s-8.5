@@ -26,30 +26,32 @@ jobs:
       - name: Remove unused preinstalled software
         run: |
           set -euo pipefail
+          # The standard runner has a 72 GB root disk and no separate /mnt volume. maximize-build-space
+          # created a 41 GB loop file on that same disk and filled it; remove the preinstalled SDKs and
+          # caches directly instead.
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
           sudo rm -rf \
             /usr/local/share/boost \
             /usr/local/share/chromium \
+            /usr/local/share/powershell \
+            /usr/local/.ghcup \
+            /usr/local/share/julia \
             /usr/share/swift \
             /usr/share/miniconda \
+            /usr/share/dotnet \
+            /usr/share/R \
             /opt/hostedtoolcache \
             /usr/local/lib/android \
-            /usr/share/dotnet \
-            /opt/ghc
+            /opt/ghc \
+            /opt/microsoft \
+            /opt/az \
+            /usr/local/share/chromedriver-linux64 \
+            /usr/local/share/gecko_driver
           sudo apt-get clean
-          sudo docker image prune --all --force || true
-          sudo docker builder prune --all --force || true
+          sudo docker system prune --all --force || true
           df -h /
-
-      - name: Expand runner build volume
-        uses: easimon/maximize-build-space@c28619d8999a147d5e09c1199f84ff6af6ad5794
-        with:
-          root-reserve-mb: '4096'
-          swap-size-mb: '1024'
-          remove-dotnet: 'true'
-          remove-android: 'true'
-          remove-haskell: 'true'
-          remove-codeql: 'true'
-          remove-docker-images: 'true'
+          df -Pk . | awk 'NR == 2 { print "Available KiB:", $4 }'
 
       - name: Checkout unified branch with submodules
         uses: actions/checkout@v7
@@ -62,11 +64,11 @@ jobs:
         run: |
           set -euo pipefail
           available_kib="$(df -Pk . | awk 'NR == 2 { print $4 }')"
-          minimum_kib="$((50 * 1024 * 1024))"
+          minimum_kib="$((40 * 1024 * 1024))"
           printf 'Available on build volume: %s KiB; required minimum: %s KiB\n' "$available_kib" "$minimum_kib"
           df -h .
           if (( available_kib < minimum_kib )); then
-            echo '::error::Less than 50 GiB is available; refusing to start a firmware build that is known to exhaust the disk.'
+            echo '::error::Less than 40 GiB is available; refusing to start a firmware build that is known to exhaust the disk.'
             exit 1
           fi
 
@@ -100,9 +102,36 @@ jobs:
           test -x "$TOOLS_DIR/bin/signapk"
           test -x "$TOOLS_DIR/bin/apktool"
           test -x "$TOOLS_DIR/bin/lpunpack"
-          test -x "$TOOLS_DIR/venv/bin/samloader"
+          test -x "$TOOLS_DIR/venv/bin/python"
+          "$TOOLS_DIR/venv/bin/python" -m pip install --disable-pip-version-check --no-input requests pycryptodomex
+          "$TOOLS_DIR/venv/bin/python" ./scripts/utils/fuslib.py --help > /dev/null
 
-      - name: Download pinned donor and target firmware
+      - name: Download and extract pinned S26U donor (AP only)
+        run: |
+          set -euo pipefail
+          source ./buildenv.sh a52sxq
+          if [[ "$SOURCE_FIRMWARE_VERSION" == "none" || -z "$SOURCE_FIRMWARE_VERSION" ]]; then
+            echo '::error::SOURCE_FIRMWARE_VERSION is not pinned; refusing an unpinned donor download.'
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if ./scripts/download_fw.sh --ignore-target; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo '::error::Donor download failed after three attempts.'
+              exit 1
+            fi
+            echo "Donor download attempt ${attempt} failed; clearing partial firmware and retrying in 30 seconds."
+            rm -rf "$ODIN_DIR"
+            sleep 30
+          done
+          ./scripts/extract_fw.sh --ignore-target --force
+          rm -rf "$ODIN_DIR"
+          df -h .
+          du -sh "$FW_DIR"
+
+      - name: Download and extract pinned A52s target (AP + BL)
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
@@ -110,33 +139,22 @@ jobs:
             echo '::error::TARGET_FIRMWARE_VERSION was not exported by buildenv.sh; refusing an unpinned target firmware download.'
             exit 1
           fi
-          if [[ "$SOURCE_FIRMWARE_VERSION" == "none" || -z "$SOURCE_FIRMWARE_VERSION" ]]; then
-            echo '::error::SOURCE_FIRMWARE_VERSION is not pinned; refusing an unpinned donor download.'
-            exit 1
-          fi
           for attempt in 1 2 3; do
-            if ./scripts/download_fw.sh; then
+            if ./scripts/download_fw.sh --ignore-source; then
               break
             fi
             if (( attempt == 3 )); then
-              echo '::error::Firmware download failed after three attempts.'
+              echo '::error::Target firmware download failed after three attempts.'
               exit 1
             fi
-            echo "Download attempt ${attempt} failed; clearing partial firmware and retrying in 30 seconds."
+            echo "Target download attempt ${attempt} failed; clearing partial firmware and retrying in 30 seconds."
             rm -rf "$ODIN_DIR"
             sleep 30
           done
-          df -h .
-
-      - name: Extract pinned firmware
-        run: |
-          set -euo pipefail
-          source ./buildenv.sh a52sxq
-          ./scripts/extract_fw.sh
-          # make_rom.sh reads only the extracted tree. Reclaim the tar.md5 packages now;
-          # they are ~30 GB and would otherwise sit next to the build output.
+          ./scripts/extract_fw.sh --ignore-source --force
           rm -rf "$ODIN_DIR"
           df -h .
+          du -sh "$FW_DIR"
 
       - name: Build ZineROM flashable ZIP
         run: |
