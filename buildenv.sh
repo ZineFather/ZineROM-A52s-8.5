@@ -42,8 +42,8 @@ _PRINT_USAGE()
 # https://android.googlesource.com/platform/build/+/refs/tags/android-15.0.0_r1/envsetup.sh#806
 croot()
 {
-    if [ -d "$SRC_DIR" ]; then
-        if [ "$1" ]; then
+    if [ -d "${SRC_DIR:-}" ]; then
+        if [ "${1:-}" ]; then
             cd "$SRC_DIR/$1"
         else
             cd "$SRC_DIR"
@@ -56,7 +56,7 @@ croot()
 
 run_cmd()
 {
-    local CMD="$1"
+    local CMD="${1:-}"
 
     if [ -x "$SRC_DIR/scripts/$CMD.sh" ]; then
         shift
@@ -94,6 +94,7 @@ alias zineui=run_cmd
 alias unica=run_cmd
 # ]
 
+SRC_DIR="${SRC_DIR:-}"
 SRC_DIR="$(_GET_SRC_DIR)"
 if [ ! "$SRC_DIR" ]; then
     echo "Couldn't locate the top of the tree. Always source buildenv.sh from the root of the tree." >&2
@@ -117,7 +118,7 @@ while IFS= read -r t; do
     TARGETS+=("$t")
 done < <(find "$SRC_DIR/target" -mindepth 1 -maxdepth 1 -type d -printf "%f\n" | sort)
 
-while [[ "$1" == "-"* ]]; do
+while [[ "${1:-}" == "-"* ]]; do
     if [[ "$1" == "--debug" ]]; then
         export DEBUG=true
     elif [[ "$1" == "--help" ]] || [[ "$1" == "-h" ]]; then
