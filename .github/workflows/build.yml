@@ -97,6 +97,11 @@ jobs:
       - name: Build host dependencies
         run: |
           set -euo pipefail
+          # external/android-tools applies its vendored patches with git am during
+          # CMake configure. The runner has no git identity configured, which makes
+          # git am abort with "Committer identity unknown".
+          git config --global user.name "ZineROM CI"
+          git config --global user.email "ci@zinefather.invalid"
           source ./buildenv.sh a52sxq
           ./scripts/build_dependencies.sh
           test -x "$TOOLS_DIR/bin/signapk"
