@@ -31,12 +31,14 @@ GPU_DEFAULT="530"
 VK13=4206592
 
 # The stock driver must still be the one in /vendor (an older build of this patch replaced it in place). Exact
-# version: "V@0530." alone would also match the V@0530.55 set. k4-gpu-driver gets it to tell a driver flashed into
-# /vendor from the stock one.
-GPU_STOCK_VER="V@0530.0"
+# versions: the pinned A52s firmware A528BXXSBGYI3 ships V@0530.55.1; older A14 builds shipped V@0530.0. A
+# "V@0530." prefix would also match the V@0530.55 set, so the match stays exact. k4-gpu-driver gets the detected
+# version to tell a driver flashed into /vendor from the stock one.
 GPU_STOCK="$(grep -a -o -m 1 -E 'V@[0-9]{3,4}\.[0-9]+(\.[0-9]+)?' "$WORK_DIR/vendor/lib64/egl/libGLESv2_adreno.so" | head -n 1)"
-[ "$GPU_STOCK" = "$GPU_STOCK_VER" ] || \
-    ABORT "adreno_driver: /vendor/lib64/egl/libGLESv2_adreno.so is not the stock $GPU_STOCK_VER ($GPU_STOCK)"
+case " $GPU_STOCK " in
+    *" V@0530.55.1 "*|*" V@0530.0 "*) ;;
+    *) ABORT "adreno_driver: /vendor/lib64/egl/libGLESv2_adreno.so is not a stock A52s driver (V@0530.55.1 or V@0530.0): $GPU_STOCK" ;;
+esac
 
 GPU_SETS=""
 for d in "$MODPATH"/v*/; do
