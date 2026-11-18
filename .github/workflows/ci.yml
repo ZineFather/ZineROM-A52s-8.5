@@ -32,7 +32,7 @@ jobs:
     name: Generate matrix
     needs: shellcheck
     # k4_un1ca: the fork's a52sxq build needs locally fetched firmware and prebuilts; only shellcheck runs on GitHub
-    if: github.repository != 'ZineFather/ZineROM8.5-A52s'
+    if: github.repository != 'ZineFather/ZineROM-A52s-8.5'
     runs-on: ubuntu-24.04
 
     outputs:
@@ -53,7 +53,7 @@ jobs:
   build:
     name: Build
     needs: [shellcheck, generate-matrix]
-    if: github.repository != 'ZineFather/ZineROM8.5-A52s'
+    if: github.repository != 'ZineFather/ZineROM-A52s-8.5'
     runs-on: ubuntu-24.04
 
     strategy:
