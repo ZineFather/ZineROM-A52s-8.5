@@ -2,7 +2,9 @@ name: Dump pinned donor smali (diagnostics)
 
 # One-shot diagnostics for porting the device patches to the pinned One UI 8.5 donor.
 # It downloads and extracts the pinned donor, decodes the APKs/JARs the device patches
-# modify, and uploads the apktool output. It never builds or publishes a ROM.
+# modify, and uploads the apktool output. It also uploads just the classes and call sites
+# the a52sxq patches assert on (donor-anchors-a52sxq, a few megabytes) so an anchor can be
+# re-derived without downloading the full dump again. It never builds or publishes a ROM.
 
 on:
   workflow_dispatch:
@@ -179,6 +181,21 @@ jobs:
           find "$APKTOOL_DIR" -type f -name '*.smali' | wc -l
           du -sh "$APKTOOL_DIR"
           df -h .
+
+      - name: Collect the smali the a52sxq patches anchor on
+        run: |
+          set -euo pipefail
+          source ./buildenv.sh a52sxq
+          python3 ./scripts/internal/dump_anchors.py "$GITHUB_WORKSPACE/out/anchors"
+          du -sh "$GITHUB_WORKSPACE/out/anchors"
+
+      - name: Upload the anchors
+        uses: actions/upload-artifact@v6
+        with:
+          name: donor-anchors-a52sxq
+          path: ${{ github.workspace }}/out/anchors
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Upload decoded smali
         uses: actions/upload-artifact@v6
