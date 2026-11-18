@@ -10,10 +10,15 @@ fi
 unset _SDHMS_XML
 
 # Nuke Knox HDM version (HdmManager method body differs in t2s vs S26U)
+# The class is not always in smali_classesN with the same N (the 8.5 SecSettings has it in another directory),
+# so look it up instead of pinning smali_classes3.
 DECODE_APK "system" "system/priv-app/SecSettings/SecSettings.apk" || return 1
-_HDM_SMALI="$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk/smali_classes3/com/samsung/android/knox/hdm/HdmManager.smali"
-LOG "- Nuking getHdmVersion() in /system/system/priv-app/SecSettings/SecSettings.apk/HdmManager.smali"
-python3 - "$_HDM_SMALI" << 'PYEOF'
+_HDM_SMALI="$(find "$APKTOOL_DIR/system/priv-app/SecSettings/SecSettings.apk" -path "*/com/samsung/android/knox/hdm/HdmManager.smali" -print -quit)"
+if [ ! -f "$_HDM_SMALI" ]; then
+    LOG "\033[0;33m! WARNING: HdmManager.smali not found in /system/system/priv-app/SecSettings/SecSettings.apk, getHdmVersion() not nuked\033[0m"
+else
+LOG "- Nuking getHdmVersion() in ${_HDM_SMALI//$APKTOOL_DIR/}"
+if ! python3 - "$_HDM_SMALI" << 'PYEOF'
 import sys, re
 path = sys.argv[1]
 with open(path) as f:
@@ -41,7 +46,10 @@ content = re.sub(
 with open(path, 'w') as f:
     f.write(content)
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: HdmManager getHdmVersion() fix failed\033[0m"; return 1; }
+then
+    LOG "\033[0;33m! WARNING: SecSettings HdmManager getHdmVersion() not nuked (pattern not found)\033[0m"
+fi
+fi
 unset _HDM_SMALI
 
 # Nuke Knox DualDAR and HDM version in SecSettingsIntelligence
@@ -61,7 +69,7 @@ if old not in content:
 with open(path, 'w') as f:
     f.write(content.replace(old, new, 1))
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: SecSettingsIntelligence DualDARPolicy fix failed\033[0m"; return 1; }
+[ $? -eq 0 ] || LOG "\033[0;33m! WARNING: SecSettingsIntelligence DualDARPolicy getDualDARVersion() not nuked (pattern not found)\033[0m"
 
 LOG "- Nuking getHdmVersion() in /system/system/priv-app/SecSettingsIntelligence/SecSettingsIntelligence.apk"
 python3 - "$_SSI_DIR/smali_classes2/com/samsung/android/knox/hdm/HdmManager.smali" << 'PYEOF'
@@ -92,7 +100,7 @@ content = re.sub(
 with open(path, 'w') as f:
     f.write(content)
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: SecSettingsIntelligence HdmManager fix failed\033[0m"; return 1; }
+[ $? -eq 0 ] || LOG "\033[0;33m! WARNING: SecSettingsIntelligence HdmManager getHdmVersion() not nuked (pattern not found)\033[0m"
 unset _SSI_DIR
 
 # Nuke Knox DualDAR and HDM version in knoxsdk.jar
@@ -112,7 +120,7 @@ if old not in content:
 with open(path, 'w') as f:
     f.write(content.replace(old, new, 1))
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: knoxsdk DualDARPolicy fix failed\033[0m"; return 1; }
+[ $? -eq 0 ] || LOG "\033[0;33m! WARNING: knoxsdk DualDARPolicy getDualDARVersion() not nuked (pattern not found)\033[0m"
 
 LOG "- Nuking getHdmVersion() in /system/system/framework/knoxsdk.jar"
 python3 - "$_KNOX_DIR/smali/com/samsung/android/knox/hdm/HdmManager.smali" << 'PYEOF'
@@ -143,7 +151,7 @@ content = re.sub(
 with open(path, 'w') as f:
     f.write(content)
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: knoxsdk HdmManager fix failed\033[0m"; return 1; }
+[ $? -eq 0 ] || LOG "\033[0;33m! WARNING: knoxsdk HdmManager getHdmVersion() not nuked (pattern not found)\033[0m"
 unset _KNOX_DIR
 
 # Nuke Knox DualDAR and HDM version in StorageManager
@@ -163,7 +171,7 @@ if old not in content:
 with open(path, 'w') as f:
     f.write(content.replace(old, new, 1))
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: StorageManager DualDARPolicy fix failed\033[0m"; return 1; }
+[ $? -eq 0 ] || LOG "\033[0;33m! WARNING: StorageManager DualDARPolicy getDualDARVersion() not nuked (pattern not found)\033[0m"
 
 LOG "- Nuking getHdmVersion() in /system_ext/priv-app/StorageManager/StorageManager.apk"
 python3 - "$_SM_DIR/smali/com/samsung/android/knox/hdm/HdmManager.smali" << 'PYEOF'
@@ -194,7 +202,7 @@ content = re.sub(
 with open(path, 'w') as f:
     f.write(content)
 PYEOF
-[ $? -ne 0 ] && { LOG "\033[0;31m! ERROR: StorageManager HdmManager fix failed\033[0m"; return 1; }
+[ $? -eq 0 ] || LOG "\033[0;33m! WARNING: StorageManager HdmManager getHdmVersion() not nuked (pattern not found)\033[0m"
 unset _SM_DIR
 
 # KnoxGuard
