@@ -19,6 +19,9 @@ APPLY_MODULE()
     local MODAUTH
     local MOD_MIN_SOURCE_SDK
 
+    # ABORT() sets this; see scripts/utils/module_utils.sh
+    MODULE_ABORTED=0
+
     if [ ! -d "$MODPATH" ]; then
         LOGE "Folder not found: ${MODPATH//$SRC_DIR\//}"
         return 1
@@ -76,6 +79,13 @@ APPLY_MODULE()
 
     if [ -f "$MODPATH/customize.sh" ]; then
         . "$MODPATH/customize.sh" || return 1
+    fi
+
+    # A customize.sh step that failed with "|| ABORT ..." keeps going when errexit is off; the module must
+    # still count as failed (and its later smali patch steps must not run).
+    if [ "$MODULE_ABORTED" = 1 ]; then
+        LOGE "${MODPATH//$SRC_DIR\//}: aborted, the rest of the module was skipped"
+        return 1
     fi
 
     if [ -d "$MODPATH/smali" ]; then

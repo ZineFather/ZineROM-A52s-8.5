@@ -12,6 +12,10 @@ ABORT()
     if [ "$1" ]; then
         LOGE "$1"
     fi
+    # apply_modules.sh sources customize.sh with errexit disabled (diagnostic dry run), so returning 1
+    # alone ends only the enclosing "|| ABORT ..." list and the module would still be reported as passed.
+    # APPLY_MODULE turns the marker into a module failure.
+    MODULE_ABORTED=1
     return 1
 }
 
