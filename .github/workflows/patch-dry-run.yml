@@ -1,0 +1,206 @@
+name: Patch dry run (diagnostics)
+
+# Applies every platform, device, ROM patch and ROM mod against the pinned One UI 8.5 donor, keeps going
+# after a failing module, and uploads the pass/fail list with the captured error output. It never
+# assembles or publishes a ROM; it exists so that a donor change can be re-ported in one pass instead of
+# one multi-hour build per failing assertion.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: patch-dry-run-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TARGET_CODENAME: a52sxq
+  DRY_RUN_REPORT: ${{ github.workspace }}/out/dry-run-failures.txt
+
+jobs:
+  dry-run:
+    name: Apply all patches and report every failure
+    runs-on: ubuntu-24.04
+    timeout-minutes: 300
+
+    steps:
+      - name: Remove unused preinstalled software
+        run: |
+          set -euo pipefail
+          sudo swapoff -a || true
+          sudo rm -f /mnt/swapfile
+          sudo rm -rf \
+            /usr/local/share/boost \
+            /usr/local/share/chromium \
+            /usr/local/share/powershell \
+            /usr/local/.ghcup \
+            /usr/local/share/julia \
+            /usr/share/swift \
+            /usr/share/miniconda \
+            /usr/share/dotnet \
+            /usr/share/R \
+            /opt/hostedtoolcache \
+            /usr/local/lib/android \
+            /opt/ghc \
+            /opt/microsoft \
+            /opt/az \
+            /usr/local/share/chromedriver-linux64 \
+            /usr/local/share/gecko_driver
+          sudo apt-get clean
+          sudo docker system prune --all --force || true
+          df -h /
+
+      - name: Checkout unified branch with submodules
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 1
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify build volume
+        run: |
+          set -euo pipefail
+          available_kib="$(df -Pk . | awk 'NR == 2 { print $4 }')"
+          minimum_kib="$((40 * 1024 * 1024))"
+          printf 'Available on build volume: %s KiB; required minimum: %s KiB\n' "$available_kib" "$minimum_kib"
+          df -h .
+          if (( available_kib < minimum_kib )); then
+            echo '::error::Less than 40 GiB is available.'
+            exit 1
+          fi
+
+      - name: Install host packages
+        run: |
+          set -euo pipefail
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            attr bc brotli ccache clang cmake erofs-utils ffmpeg fuse2fs fuse3 \
+            f2fs-tools g++ gettext git jq libbrotli-dev libbz2-dev libfuse3-dev \
+            libgtest-dev liblz4-dev liblzma-dev libpcre2-dev libprotobuf-dev \
+            libselinux1-dev libssl-dev libunwind-dev libusb-1.0-0-dev \
+            libxml2-dev libzstd-dev lld lz4 make ninja-build p7zip-full \
+            pkg-config protobuf-compiler python3-pip python3-venv unzip webp \
+            xmlstarlet xxd zip zlib1g-dev
+          sudo modprobe erofs 2>/dev/null || true
+          sudo modprobe f2fs 2>/dev/null || true
+          df -h .
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build host dependencies
+        run: |
+          set -euo pipefail
+          git config --global user.name "ZineROM CI"
+          git config --global user.email "ci@zinefather.invalid"
+          source ./buildenv.sh a52sxq
+          ./scripts/build_dependencies.sh
+          test -x "$TOOLS_DIR/bin/signapk"
+          test -x "$TOOLS_DIR/bin/apktool"
+          test -x "$TOOLS_DIR/bin/lpunpack"
+          test -x "$TOOLS_DIR/venv/bin/python"
+          "$TOOLS_DIR/venv/bin/python" -m pip install --disable-pip-version-check --no-input requests pycryptodomex
+          "$TOOLS_DIR/venv/bin/python" ./scripts/utils/fuslib.py --help > /dev/null
+
+      - name: Download and extract pinned S26U donor (AP only)
+        run: |
+          set -euo pipefail
+          source ./buildenv.sh a52sxq
+          if [[ "$SOURCE_FIRMWARE_VERSION" == "none" || -z "$SOURCE_FIRMWARE_VERSION" ]]; then
+            echo '::error::SOURCE_FIRMWARE_VERSION is not pinned.'
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if ./scripts/download_fw.sh --ignore-target; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo '::error::Donor download failed after three attempts.'
+              exit 1
+            fi
+            rm -rf "$ODIN_DIR"
+            sleep 30
+          done
+          ./scripts/extract_fw.sh --ignore-target --force
+          rm -rf "$ODIN_DIR"
+          df -h .
+
+      - name: Download and extract pinned A52s target (AP + BL)
+        run: |
+          set -euo pipefail
+          source ./buildenv.sh a52sxq
+          if [[ "$TARGET_FIRMWARE_VERSION" == "none" || -z "$TARGET_FIRMWARE_VERSION" ]]; then
+            echo '::error::TARGET_FIRMWARE_VERSION is not pinned.'
+            exit 1
+          fi
+          for attempt in 1 2 3; do
+            if ./scripts/download_fw.sh --ignore-source; then
+              break
+            fi
+            if (( attempt == 3 )); then
+              echo '::error::Target firmware download failed after three attempts.'
+              exit 1
+            fi
+            rm -rf "$ODIN_DIR"
+            sleep 30
+          done
+          ./scripts/extract_fw.sh --ignore-source --force
+          rm -rf "$ODIN_DIR"
+          df -h .
+
+      - name: Create work dir
+        run: |
+          set -euo pipefail
+          source ./buildenv.sh a52sxq
+          mkdir -p "$OUT_DIR"
+          : > "$DRY_RUN_REPORT"
+          ./scripts/internal/create_work_dir.sh
+          df -h .
+
+      - name: Apply every module without stopping on failure
+        run: |
+          set -uo pipefail
+          source ./buildenv.sh a52sxq
+          for tree in \
+            "$SRC_DIR/platform/$TARGET_PLATFORM/patches" \
+            "$SRC_DIR/target/$TARGET_CODENAME/patches" \
+            "$SRC_DIR/unica/patches" \
+            "$SRC_DIR/unica/mods"; do
+            if [ -d "$tree" ]; then
+              ./scripts/internal/apply_modules.sh --continue-on-error "$tree" || true
+            fi
+          done
+          df -h .
+
+      - name: Summarize failures
+        run: |
+          set -euo pipefail
+          echo "--- pass/fail list ---"
+          cat "$DRY_RUN_REPORT"
+          failed="$(sed -n 's/^FAIL //p' "$DRY_RUN_REPORT" | wc -l)"
+          passed="$(sed -n 's/^PASS //p' "$DRY_RUN_REPORT" | wc -l)"
+          printf 'passed=%s failed=%s\n' "$passed" "$failed"
+          {
+            echo '## Patch dry run'
+            echo
+            printf '**Modules passed:** %s\n\n**Modules failed:** %s\n\n' "$passed" "$failed"
+            echo '```'
+            sed -n 's/^FAIL //p' "$DRY_RUN_REPORT"
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload failure report
+        uses: actions/upload-artifact@v6
+        with:
+          name: patch-dry-run-report
+          path: |
+            out/dry-run-failures.txt
+            out/skipped_patches.txt
+          if-no-files-found: warn
+          retention-days: 14

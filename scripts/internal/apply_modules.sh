@@ -72,15 +72,15 @@ APPLY_MODULE()
         fi
     fi
 
-    READ_AND_APPLY_PROPS "$MODPATH"
+    READ_AND_APPLY_PROPS "$MODPATH" || return 1
 
     if [ -f "$MODPATH/customize.sh" ]; then
-        . "$MODPATH/customize.sh"
+        . "$MODPATH/customize.sh" || return 1
     fi
 
     if [ -d "$MODPATH/smali" ]; then
         while IFS= read -r f; do
-            APPLY_SMALI_PATCHES "$MODPATH/smali" "$f"
+            APPLY_SMALI_PATCHES "$MODPATH/smali" "$f" || return 1
         done < <(find "$MODPATH/smali" -type d \( -name "*.apk" -o -name "*.jar" \) | sed "s|$MODPATH/smali/||")
     fi
 
@@ -145,16 +145,49 @@ READ_AND_APPLY_PROPS()
 }
 #]
 
+CONTINUE_ON_ERROR=false
+if [ "$1" == "--continue-on-error" ]; then
+    # Diagnostic mode: a failing module must not stop the run, so one pass reports every failure instead
+    # of only the first one. The release build never uses it.
+    CONTINUE_ON_ERROR=true
+    shift
+fi
+
 if [ "$#" != "1" ]; then
-    echo "Usage: apply_modules <folder>" >&2
+    echo "Usage: apply_modules [--continue-on-error] <folder>" >&2
     exit 1
 elif [ ! -d "$1" ]; then
     LOGE "Folder not found: ${1//$SRC_DIR\//}"
     exit 1
 fi
 
+DRY_RUN_REPORT="${DRY_RUN_REPORT:-$OUT_DIR/dry-run-failures.txt}"
+if $CONTINUE_ON_ERROR; then
+    printf '== %s\n' "${1//$SRC_DIR\//}" | tee -a "$DRY_RUN_REPORT"
+fi
+
 while IFS= read -r f; do
-    APPLY_MODULE "$f"
+    if $CONTINUE_ON_ERROR; then
+        # The module runs in a subshell with errexit disabled, so ABORT and "|| exit 1" end only this
+        # module. Whatever the module already applied stays in the work dir, as in a normal build. Its
+        # output goes to the report as well, because the run log is truncated for long runs.
+        MODULE_LOG="$OUT_DIR/.dry-run-module.log"
+        : > "$MODULE_LOG"
+        if ( set +e; APPLY_MODULE "$f" ) > "$MODULE_LOG" 2>&1; then
+            MODULE_VERDICT="PASS"
+        else
+            MODULE_VERDICT="FAIL"
+        fi
+        cat "$MODULE_LOG"
+        {
+            printf '%s %s\n' "$MODULE_VERDICT" "${f//$SRC_DIR\//}"
+            cat "$MODULE_LOG"
+            printf '\n'
+        } >> "$DRY_RUN_REPORT"
+        rm -f "$MODULE_LOG"
+    else
+        APPLY_MODULE "$f"
+    fi
 done < <(find "$1" -mindepth 1 -maxdepth 1 -type d | LC_ALL=C sort)
 
 exit 0
