@@ -28,9 +28,13 @@ new = (".method public static schedNextLimitReset()V\n"
 if body == new:
     print("  - schedNextLimitReset already patched")
 else:
-    # the stock body: the 24 h one-shot job 0x32d through JobScheduler
-    for need in ("const/16 v2, 0x32d", "const-wide/32 v2, 0x5265c00", "Landroid/app/job/JobScheduler;->schedule(Landroid/app/job/JobInfo;)I"):
+    # the stock body: the 24 h one-shot job 0x32d through JobScheduler (8.5 expresses the delay as
+    # TimeUnit.HOURS.toMillis(0x18), older builds as a 0x5265c00 ms constant)
+    for need in ("const/16 v2, 0x32d", "Ljava/util/concurrent/TimeUnit;->HOURS",
+                 "Landroid/app/job/JobScheduler;->schedule(Landroid/app/job/JobInfo;)I"):
         assert need in body, "schedNextLimitReset is not the stock job scheduler: " + need
+    assert "const-wide/32 v2, 0x5265c00" in body or "const-wide/16 v3, 0x18" in body, \
+        "schedNextLimitReset no longer reschedules after 24 h"
     s = s[:m.start()] + new + s[m.end():]
     open(f, "w").write(s)
     print("  - schedNextLimitReset -> K4NandswapQuota.start()")
@@ -172,8 +176,9 @@ PYEOF
 # ro.product.first_api_level <= 30 (legacy auth-bound CE keys). The A52s launched on R, but the One UI 9 vold (found on the Fold8 base) rejects
 # tokens ("Vold doesn't use auth tokens, but non-empty token passed") -> EINVAL -> user 0 never unlocks after a
 # reboot with a PIN ("Phone is starting..."). Take the token-less path regardless of first API level.
+# 8.5 tests mFirstApiLevel against v6 (v4 holds the derived key there, so it must not be reused).
 SMALI_PATCH "system" "system/framework/services.jar" \
     "smali_classes2/com/android/server/locksettings/LockSettingsService.smali" "replace" \
     'unlockCeStorage(ILcom/android/server/locksettings/SyntheticPasswordManager$SyntheticPassword;)V' \
-    'const/16 v4, 0x1e' \
-    'const/4 v4, 0x0'
+    'const/16 v6, 0x1e' \
+    'const/4 v6, 0x0'
