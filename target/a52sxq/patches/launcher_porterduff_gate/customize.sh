@@ -16,11 +16,14 @@ import glob, re, sys
 A = sys.argv[1]
 MARK = "# k4 launcher_porterduff_gate"
 BBD = "Lcom/android/internal/graphics/drawable/BackgroundBlurDrawable;"
-# stock sites, relative to the smali_classes* dir
+# Stock call sites in 9.3.x, relative to the smali_classes* dir. One UI 8.5 merged them into a single obfuscated
+# helper class (S6/d.smali in this build), so the list is informational: what matters is that every file that calls
+# setPorterDuffMode holds exactly one stock block, which the loop below enforces.
 SITES = ("com/honeyspace/ui/honeypots/workspace/presentation/WorkspaceCellLayoutContainer.smali",
          "com/honeyspace/ui/common/minusoneeditpage/MinusOneEditContent.smali",
          "com/honeyspace/ui/common/qsb/HomeSearchBar.smali",
-         "ce/d.smali")
+         "ce/d.smali",
+         "S6/d.smali")
 BLOCK = re.compile(
     r"(?P<ind>[ ]{4})sget-object (?P<a>[vp]\d+), Landroid/graphics/PorterDuff\$Mode;->OVERLAY:Landroid/graphics/PorterDuff\$Mode;\n\s*\n"
     r"[ ]{4}filled-new-array \{(?P=a)\}, \[Ljava/lang/Object;\n\s*\n"
@@ -30,10 +33,13 @@ BLOCK = re.compile(
     r"[ ]{4}move-result-object (?P<y>[vp]\d+)\n\s*\n"
     r"[ ]{4}check-cast (?P=y), Lkotlin/Unit;\n")
 
-# every setPorterDuffMode call in the APK must be one of the known sites
+# every setPorterDuffMode caller in the APK must hold exactly one stock block; the caller list itself may move
 calls = [f for f in glob.glob(A + "/smali*/**/*.smali", recursive=True) if '"setPorterDuffMode"' in open(f).read()]
 rel = sorted(re.sub(r"^.*/smali[^/]*/", "", f) for f in calls)
-assert rel == sorted(SITES), "unexpected setPorterDuffMode call sites: %s" % rel
+assert rel, "no setPorterDuffMode call site found"
+unknown = [r for r in rel if r not in SITES]
+if unknown:
+    print("  - new call sites (gated as well): %s" % ", ".join(unknown))
 
 for f in calls:
     s = open(f).read()
