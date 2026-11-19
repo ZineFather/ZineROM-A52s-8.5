@@ -28,10 +28,10 @@ if MARK in s:
 for fld in ("mParentView:Landroid/view/View;", "mStatusBar:Landroid/view/View;",
             "mCapsuleRecyclerView:Landroidx/recyclerview/widget/RecyclerView;"):
     assert s.count("\n.field public " + fld + "\n") == 1, fld
-head = ".method public final initCapsuleLayout(Landroid/view/View;Landroid/view/View;)V\n    .locals 6\n\n"
+head = ".method public final initCapsuleLayout(Landroid/view/View;Landroid/view/View;)V\n    .locals 4\n\n"
 assert s.count(head) == 1, "initCapsuleLayout head"
-# v0 is free at method entry (the stock body starts with iget-object v0, ...ongoingChipAdapter)
-assert s.count(head + "    iget-object v0, p0, " + OAC + "->ongoingChipAdapter:Ldagger/Lazy;\n") == 1, "stock first instruction"
+# v0 is free at method entry (the stock body starts with iget-object v0, ...mOngoingChipAdapter)
+assert s.count(head + "    iget-object v0, p0, " + OAC + "->mOngoingChipAdapter:" + OAC.replace("OngoingActivityController;", "OngoingChipAdapter;") + "\n") == 1, "stock first instruction"
 guard = """    %(MARK)s: already bound to these views -> nothing to rebuild
     iget-object v0, p0, %(OAC)s->mParentView:Landroid/view/View;
 
