@@ -103,3 +103,19 @@
     :cond_6
     return p0
 .end method
+
+# apply() plus the float conversion the caller used to do, so the patch replaces the two
+# BrightnessSynchronizer.brightnessIntToFloat() call sites of updateDozeBrightness(III)V one to one.
+.method public static applyFloat(I)F
+    .locals 0
+
+    invoke-static {p0}, Lcom/k4/aod/K4AodBrightness;->apply(I)I
+
+    move-result p0
+
+    invoke-static {p0}, Lcom/android/internal/display/BrightnessSynchronizer;->brightnessIntToFloat(I)F
+
+    move-result p0
+
+    return p0
+.end method

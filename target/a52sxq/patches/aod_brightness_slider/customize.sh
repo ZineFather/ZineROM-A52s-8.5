@@ -7,7 +7,9 @@
 # SystemUI through PluginAOD.Callback.onUpdateDozeBrightness -> AODMachine -> AODScreenBrightness.updateDozeBrightness
 # (mode, index, brightness), which turns it into the float for DreamService.semSetDozeScreenBrightness. That one
 # method is hooked: K4AodBrightness.apply(level) returns the level to use (persist.sys.k4.aod_brightness, see the
-# helper). The backlight level picks the S6E3FC3 HLPM step in the kernel (samsung,aod_candela_map_table: 0-11 = 2 nit,
+# helper). One UI 8.5 converts the resolved level with BrightnessSynchronizer.brightnessIntToFloat() in both
+# branches of that method, so this patch replaces both conversions with K4AodBrightness.applyFloat(), which applies
+# the level first. The backlight level picks the S6E3FC3 HLPM step in the kernel (samsung,aod_candela_map_table: 0-11 = 2 nit,
 # 12-31 = 10, 32-54 = 30, 55-255 = 60), so there are exactly four real levels on this panel - hence a 4-step choice
 # like the stock A52s slider (aod_brightness_value 0-3), not a continuous one.
 # A new value applies the next time AODService pushes a brightness (next AOD start or light change).
@@ -23,7 +25,7 @@ python3 - "$APKTOOL_DIR/system_ext/$SYSTEMUI" "$MODPATH/K4AodBrightness.smali" "
 import glob, os, re, sys
 root, helper_src, prop = sys.argv[1:4]
 LITERAL = "persist.sys.k4.aod_brightness"
-CALL = "    invoke-static {p3}, Lcom/k4/aod/K4AodBrightness;->apply(I)I\n\n    move-result p3\n\n"
+CALL = "    invoke-static {%s}, Lcom/k4/aod/K4AodBrightness;->applyFloat(I)F\n"
 
 hits = glob.glob(root + "/smali*/com/android/systemui/doze/AODScreenBrightness.smali")
 assert len(hits) == 1, hits
@@ -31,15 +33,19 @@ s = open(hits[0]).read()
 m = re.search(r"^\.method public final updateDozeBrightness\(III\)V\n.*?^\.end method\n", s, re.M | re.S)
 assert m, "AODScreenBrightness.updateDozeBrightness(III)V"
 body = m.group(0)
-if "Lcom/k4/aod/K4AodBrightness;->apply(I)I" in body:
+if "Lcom/k4/aod/K4AodBrightness;->" in body:
     print("  - AODScreenBrightness already hooked")
 else:
-    # p1 = -1 here; p3 = the resolved backlight level (explicit value, or brightnessValues[index]) or -1.
-    # The hook goes right at the merge point, before "if (level == -1) f = -1.0f else f = (level - min) / (max - min)".
-    anchor = re.compile(r"(\n    :cond_\w+\n    :goto_\w+\n)(    const/4 v1, 0x0\n\n    if-ne p3, p1, :cond_\w+\n\n    const/high16 p1, -0x40800000)")
-    assert len(anchor.findall(body)) == 1, "merge point before the float conversion not found"
+    # The stock body resolves the level in one of two branches - p3 when AODService passed an explicit value,
+    # p1 (mBrightnessValues[p2], or -1) when it passed -1 - and converts it with
+    # BrightnessSynchronizer.brightnessIntToFloat(I)F. Replace exactly those two conversions with
+    # K4AodBrightness.applyFloat(), so the choice is applied once, after the level was resolved.
+    CONV = "    invoke-static {%s}, Lcom/android/internal/display/BrightnessSynchronizer;->brightnessIntToFloat(I)F\n"
+    assert body.count(CONV % "p1") == 1, "index branch conversion not found"
+    assert body.count(CONV % "p3") == 1, "explicit branch conversion not found"
     assert "    const/4 p1, -0x1\n\n    if-ne p3, p1, :cond_" in body, "p1 is no longer the -1 constant"
-    new = anchor.sub(lambda g: g.group(1) + CALL + g.group(2), body)
+    new = body.replace(CONV % "p1", CALL % "p1").replace(CONV % "p3", CALL % "p3")
+    assert "BrightnessSynchronizer;->brightnessIntToFloat" not in new and new.count("->applyFloat(I)F") == 2
     open(hits[0], "w").write(s.replace(body, new))
     print("  - hooked %s" % os.path.relpath(hits[0], root))
 
