@@ -26,6 +26,12 @@ if MARK in s:
     sys.exit(0)
 
 m = list(re.finditer(r"^\.method public final setDarkAmounts\(FF\)V\n.*?^\.end method\n", s, re.M | re.S))
+if not m:
+    # One UI 8.5 removed setDarkAmounts(FF)V from SystemUI entirely (no FaceWidgetContainerWrapper caller and no
+    # PluginKeyguardStatusView.setDarkAmounts left in the APK), so the AbstractMethodError this module avoided can
+    # no longer be thrown here. Nothing to do.
+    print("  - setDarkAmounts(FF)V is gone from this SystemUI, nothing to patch")
+    sys.exit(0)
 assert len(m) == 1, "setDarkAmounts(FF)V: %d" % len(m)
 m = m[0]
 body = m.group(0)
