@@ -102,7 +102,7 @@ class FUSClient:
         resp.raise_for_status()
         return resp.text
 
-    def _download_headers(self, start):
+    def _download_headers(self, start, end=None):
         headers = {
             "Authorization": 'FUS nonce="%s", signature="%s", nc="", type="", realm="", newauth="1"'
             % (self.nonce, self.auth),
@@ -110,13 +110,15 @@ class FUSClient:
         }
         if start > 0:
             headers["Range"] = "bytes=%d-" % start
+        if end is not None:
+            headers["Range"] = "bytes=%d-%d" % (start, end)
         return headers
 
-    def downloadfile(self, filename, start=0, auth_retries=2):
+    def downloadfile(self, filename, start=0, end=None, auth_retries=2):
         for attempt in range(auth_retries + 1):
             resp = self.sess.get(
                 DOWNLOAD_HOST + "?file=" + filename,
-                headers=self._download_headers(start),
+                headers=self._download_headers(start, end),
                 stream=True,
                 timeout=(30, 600),
             )
@@ -142,6 +144,43 @@ class FUSClient:
                 "FUS returned an unexpected Content-Range for %s: %s" % (filename, content_range)
             )
         return resp
+
+
+def download_span(client, filename, start, length, retries=3):
+    """Fetch one bounded, block-aligned encrypted range, retrying without losing prior spans."""
+    end = start + length - 1
+    last_error = None
+    for attempt in range(retries + 1):
+        resp = None
+        try:
+            resp = client.downloadfile(filename, start, end=end)
+            data = bytearray()
+            for chunk in resp.iter_content(chunk_size=1 << 20):
+                if chunk:
+                    data.extend(chunk)
+                    if len(data) > length:
+                        raise RuntimeError(
+                            "FUS returned more than the requested byte range %d-%d" % (start, end)
+                        )
+            if len(data) != length:
+                raise requests.exceptions.ConnectionError(
+                    "Short FUS range %d-%d: received %d of %d bytes"
+                    % (start, end, len(data), length)
+                )
+            return bytes(data)
+        except (requests.RequestException, RuntimeError) as exc:
+            last_error = exc
+            if attempt < retries:
+                log(
+                    "FUS range %d-%d failed (%s); retrying span (%d/%d)"
+                    % (start, end, exc, attempt + 1, retries)
+                )
+                if client.info is not None:
+                    client.authorize()
+        finally:
+            if resp is not None:
+                resp.close()
+    raise RuntimeError("FUS range %d-%d failed after retries: %s" % (start, end, last_error))
 
 
 def logiccheck(inp, nonce):
@@ -318,15 +357,12 @@ def extract_member(client, info, member, out_path):
     total = ((total + 15) // 16) * 16
 
     log("Downloading %s (%d bytes compressed)..." % (member, zi.compress_size))
-    resp = client.downloadfile(info["MODEL_PATH"] + info["BINARY_NAME"], align)
-
     cipher = AES.new(info["key"], AES.MODE_ECB)
     decomp = zlib.decompressobj(-15) if zi.compress_type == zipfile.ZIP_DEFLATED else None
     crc = 0
     written = 0
     received = 0
     last_report = 0
-    buf = b""
     pending = b""
     data_remaining = zi.compress_size
 
@@ -345,34 +381,36 @@ def extract_member(client, info, member, out_path):
                 written += len(pending)
                 pending = b""
 
-            for chunk in resp.iter_content(chunk_size=1 << 23):
-                if not chunk:
-                    continue
-                received += len(chunk)
-                buf += chunk
-                n = (len(buf) // 16) * 16
-                if n:
-                    dec = cipher.decrypt(buf[:n])
-                    buf = buf[n:]
-                    if skip:
-                        drop = min(skip, len(dec))
-                        dec = dec[drop:]
-                        skip -= drop
+            # FUS authorization and long HTTP streams can expire mid-transfer. Fetch bounded
+            # AES-block-aligned ranges so a retry resumes at the failed span, not byte zero.
+            span_size = 64 << 20
+            while received < total:
+                length = min(span_size, total - received)
+                length -= length % 16
+                if length == 0:
+                    length = total - received
+                encrypted = download_span(
+                    client, info["MODEL_PATH"] + info["BINARY_NAME"], align + received, length
+                )
+                received += len(encrypted)
+                dec = cipher.decrypt(encrypted[: (len(encrypted) // 16) * 16])
+                if skip:
+                    drop = min(skip, len(dec))
+                    dec = dec[drop:]
+                    skip -= drop
+                if dec:
+                    # The transfer is block-aligned and may include the next member's header.
+                    # Feed the decompressor only the exact compressed member length.
+                    dec = dec[:data_remaining]
+                    data_remaining -= len(dec)
                     if dec:
-                        # The transfer is 16-byte aligned and can include the next member's header.
-                        # Feed the decompressor only the exact compressed member length.
-                        dec = dec[:data_remaining]
-                        data_remaining -= len(dec)
-                        if dec:
-                            if decomp is not None:
-                                emit(decomp.decompress(dec))
-                            else:
-                                emit(dec)
+                        if decomp is not None:
+                            emit(decomp.decompress(dec))
+                        else:
+                            emit(dec)
                 if received - last_report >= (1 << 30):
                     last_report = received
                     log("  %s: %d MiB downloaded" % (member, received >> 20))
-                if received >= total:
-                    break
 
             if pending:
                 out.write(pending)
@@ -386,8 +424,12 @@ def extract_member(client, info, member, out_path):
                     out.write(tail)
                     crc = zlib.crc32(tail, crc)
                     written += len(tail)
-    finally:
-        resp.close()
+    except BaseException:
+        try:
+            os.unlink(out_path)
+        except OSError:
+            pass
+        raise
 
     if written != zi.file_size:
         try:
