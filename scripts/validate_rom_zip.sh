@@ -9,7 +9,7 @@ set -euo pipefail
 
 ZIP="${1:-}"
 if [ -z "$ZIP" ]; then
-    echo "Usage: validate_rom_zip.sh <ZineROM_8.5_A52s_S26U.zip>" >&2
+    echo "Usage: validate_rom_zip.sh <Zen_ROM_5.0.0_A52s_S26U.zip>" >&2
     exit 1
 fi
 if [ ! -f "$ZIP" ]; then
@@ -17,7 +17,7 @@ if [ ! -f "$ZIP" ]; then
     exit 1
 fi
 
-EXPECTED_NAME="ZineROM_8.5_A52s_S26U.zip"
+EXPECTED_NAME="Zen_ROM_5.0.0_A52s_S26U.zip"
 if [ "$(basename "$ZIP")" != "$EXPECTED_NAME" ]; then
     echo "Expected ZIP name $EXPECTED_NAME, got $(basename "$ZIP")" >&2
     exit 1
@@ -61,8 +61,8 @@ grep -Fqx "device=a52sxq" <<< "$build_info" || {
     echo "build_info.txt does not identify a52sxq" >&2
     exit 1
 }
-grep -Eq '^version=8\.5\.0-' <<< "$build_info" || {
-    echo "build_info.txt does not identify version 8.5.0" >&2
+grep -Eq '^version=5\.0\.0-' <<< "$build_info" || {
+    echo "build_info.txt does not identify version 5.0.0" >&2
     exit 1
 }
 

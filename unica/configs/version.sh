@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Only the below variable(s) need to be changed!
-VERSION_MAJOR=8
-VERSION_MINOR=5
+VERSION_MAJOR=5
+VERSION_MINOR=0
 VERSION_PATCH=0
 
 # The below variables will be generated automatically
@@ -11,7 +11,7 @@ VERSION_PATCH=0
 # Version name
 ROM_VERSION="${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_PATCH}"
 # A target with its own version file (target/<codename>/version) uses that instead of this base default, so the zip
-# name, legacy ro.unica.version compatibility property, and installer banner show the target's ZineROM release.
+# name, legacy ro.unica.version compatibility property, and installer banner show the target's Zen ROM release.
 # gen_config_file sources this script with the target codename as $1.
 K4_TARGET_VERSION="$(tr -d '[:space:]' < "$SRC_DIR/target/${TARGET_CODENAME:-$1}/version" 2> /dev/null)"
 [ "$K4_TARGET_VERSION" ] && ROM_VERSION="$K4_TARGET_VERSION"

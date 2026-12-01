@@ -177,13 +177,13 @@ PRINT_HEADER()
     echo    'ui_print(" ");'
     PRINT_SEPARATOR
     echo -n 'ui_print("'
-    echo -n "ZineROM 8.5 for $TARGET_NAME"
+    echo -n "Zen ROM 5.0.0 for $TARGET_NAME"
     echo    '");'
     echo -n 'ui_print("'
     echo -n "Build: $ROM_VERSION"
     echo    '");'
     echo    'ui_print("Developer: @ZineFather");'
-    echo    'ui_print("Engine: ZineROM Engine");'
+    echo    'ui_print("Engine: Zen ROM Engine");'
     PRINT_SEPARATOR
     echo -n 'ui_print("'
     echo -n "One UI version: $ONEUI_VERSION"

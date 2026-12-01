@@ -1,7 +1,7 @@
 # Copyright (c) 2025 Salvo Giangreco
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# ZineROM 8.5 base configuration for Exynos devices (essi)
+# Zen ROM 5.0.0 base configuration for Exynos devices (essi)
 
 # Galaxy S26 (Exynos) (One UI 9.0 beta)
 #

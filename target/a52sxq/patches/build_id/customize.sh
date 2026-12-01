@@ -20,8 +20,8 @@ if [ "$K4_VERSION" ]; then
     SET_PROP "system" "ro.zineui.developer" "@ZineFather"
     SET_PROP "system" "ro.zineui.engine" "ZineROM Engine"
     # shown by the Settings "ROM version" row (settings mod ROMVersionPreferenceController)
-    SET_PROP "system" "ro.k4.rom_name" "ZineROM 8.5 (Galaxy A52s 5G)"
-    SET_PROP "system" "ro.zineui.rom_name" "ZineROM 8.5 (Galaxy A52s 5G)"
+    SET_PROP "system" "ro.k4.rom_name" "Zen ROM 5.0.0 (Galaxy A52s 5G)"
+    SET_PROP "system" "ro.zineui.rom_name" "Zen ROM 5.0.0 (Galaxy A52s 5G)"
     # the source defines ro.build.display.id in both system and product; init's merged map lets product win
     for part in system product; do
         SET_PROP "$part" "ro.build.display.id" "ZineROM-A52s-8.5.${K4_TAG} ($(GET_PROP "system" "ro.build.id"))"

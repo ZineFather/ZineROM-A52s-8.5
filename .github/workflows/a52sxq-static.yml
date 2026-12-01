@@ -107,7 +107,7 @@ jobs:
           grep -Fq 'SOURCE_FIRMWARE="SM-S948B/EUX"' unica/configs/qssi.sh
           grep -Fq 'SOURCE_FIRMWARE_VERSION="S948BXXS4AZHL/S948BOXM4AZHL/S948BXXS4AZHL/S948BXXS4AZHL"' unica/configs/qssi.sh
           grep -Fq 'SOURCE_PLATFORM_SDK_VERSION=36' unica/configs/qssi.sh
-          bash -c 'if ! source ./buildenv.sh > /tmp/zinerom-config.log 2>&1; then cat /tmp/zinerom-config.log; exit 1; fi; [[ "$TARGET_CODENAME" == "a52sxq" ]]; [[ "$ROM_VERSION" == 8.5.0-* ]]'
+          bash -c 'if ! source ./buildenv.sh > /tmp/zinerom-config.log 2>&1; then cat /tmp/zinerom-config.log; exit 1; fi; [[ "$TARGET_CODENAME" == "a52sxq" ]]; [[ "$ROM_VERSION" == 5.0.0-* ]]'
           echo "A52s donor/platform/default-target invariants passed."
 
       - name: Validate Settings resources
@@ -124,9 +124,9 @@ jobs:
               assert "UN1CA" not in text and "Eureka" not in text, path
               # Some locales ship only a partial set of translated strings.
               if 'name="zineui_logo_title"' in text or 'name="unica_settings_title"' in text:
-                  assert "ZineROM 8.5" in text, path
+                  assert "Zen ROM 5.0.0" in text, path
           ET.parse(root / "layout/unica_settings_logo_layout.xml")
           for lang in ("values/strings.xml", "values-ar/strings.xml"):
               assert 'name="zineui_logo_title"' in (root / lang).read_text(encoding="utf-8")
-          print("Settings XML and localized ZineROM 8.5 branding passed.")
+          print("Settings XML and localized Zen ROM 5.0.0 branding passed.")
           PY

@@ -1,10 +1,10 @@
-# Settings > ZineROM 8.5 > UI settings: "Home screen depth clock" switch + "Clock position" / "Clock color" (see module.prop),
+# Settings > Zen ROM 5.0.0 > UI settings: "Home screen depth clock" switch + "Clock position" / "Clock color" (see module.prop),
 # replaced by "Clock style" (opens Wallpaper & style) once the editor saved a home clock (HomeDepthClockChoiceController).
 # Sourced from target/a52sxq/post_mods.sh: unica_ui_settings.xml only exists once unica/mods/settings has run, and the
 # target patches run before the mods. Controllers: settings/smali (generated from settings/src by settings/build.sh).
 SECSETTINGS="system/priv-app/SecSettings/SecSettings.apk"
 [ -d "$APKTOOL_DIR/system/${SECSETTINGS//system\//}" ] || ABORT "home_depth_clock: SecSettings is not decoded (unica/mods/settings did not run?)"
-LOG "- Home screen depth clock switch in ZineROM 8.5 UI settings"
+LOG "- Home screen depth clock switch in Zen ROM 5.0.0 UI settings"
 python3 - "$APKTOOL_DIR/system/${SECSETTINGS//system\//}" "$SRC_DIR/target/a52sxq/patches/home_depth_clock/settings/smali" << 'PYEOF' || ABORT "Failed to add the home depth clock settings"
 import glob, os, re, sys
 root, smali = sys.argv[1], sys.argv[2]
@@ -119,7 +119,7 @@ add(root + "/res/values/arrays.xml", ARRAYS,
     r'<string-array name="%s">.*?</string-array>')
 assert re.search(r'<string name="summary_placeholder">', open(root + "/res/values/strings.xml").read()), "string/summary_placeholder"
 
-# 5. rows at the end of ZineROM 8.5 UI settings
+# 5. rows at the end of Zen ROM 5.0.0 UI settings
 xf = root + "/res/xml/unica_ui_settings.xml"
 assert os.path.exists(xf), "unica_ui_settings.xml (unica/mods/settings)"
 x = open(xf).read()

@@ -92,7 +92,7 @@ fi
 #     it is set in unica/configs/version.sh.
 #
 #   ROM_BUILD_TIMESTAMP
-#     Integer containing the build timestamp in seconds, this is used by the ZineROM 8.5 Updates app.
+#     Integer containing the build timestamp in seconds, this is used by the Zen ROM 5.0.0 Updates app.
 #     Defaults to the current time of execution of the script.
 #
 #   [SOURCE/TARGET]_FIRMWARE

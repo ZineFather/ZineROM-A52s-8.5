@@ -271,7 +271,7 @@ if $BUILD_TARGET_FILES || $BUILD_FLASHABLE_ZIP; then
         fi
 
         LOG_STEP_IN true "Creating flashable zip"
-        FLASHABLE_ZIP_NAME="ZineROM_8.5_A52s_S26U.zip"
+        FLASHABLE_ZIP_NAME="Zen_ROM_5.0.0_A52s_S26U.zip"
         "$SRC_DIR/scripts/build_flashable_zip.sh" --output "$OUT_DIR/$FLASHABLE_ZIP_NAME" "$OUT_DIR/$ZIP_FILE_NAME" || exit 1
         LOG_STEP_OUT
     fi

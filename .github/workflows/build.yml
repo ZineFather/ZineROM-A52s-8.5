@@ -1,4 +1,4 @@
-name: Build ZineROM 8.5 (Galaxy A52s)
+name: Build Zen ROM 5.0.0 (Galaxy A52s)
 
 on:
   workflow_dispatch:
@@ -8,13 +8,13 @@ permissions:
   actions: read
 
 concurrency:
-  group: zinerom-8.5-a52s-build-${{ github.ref }}
+  group: zen-rom-5-a52s-build-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   TARGET_CODENAME: a52sxq
-  ROM_ZIP_NAME: ZineROM_8.5_A52s_S26U.zip
-  ARTIFACT_NAME: ZineROM-8.5-A52s-S26U
+  ROM_ZIP_NAME: Zen_ROM_5.0.0_A52s_S26U.zip
+  ARTIFACT_NAME: Zen-ROM-5.0.0-A52s-S26U
 
 jobs:
   build-a52sxq:
@@ -100,7 +100,7 @@ jobs:
           # external/android-tools applies its vendored patches with git am during
           # CMake configure. The runner has no git identity configured, which makes
           # git am abort with "Committer identity unknown".
-          git config --global user.name "ZineROM CI"
+          git config --global user.name "Zen ROM CI"
           git config --global user.email "ci@zinefather.invalid"
           source ./buildenv.sh a52sxq
           ./scripts/build_dependencies.sh
@@ -161,7 +161,7 @@ jobs:
           df -h .
           du -sh "$FW_DIR"
 
-      - name: Build ZineROM flashable ZIP
+      - name: Build Zen ROM flashable ZIP
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
@@ -183,7 +183,7 @@ jobs:
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
           echo "size=$size" >> "$GITHUB_OUTPUT"
           {
-            echo '## ZineROM 8.5 — Galaxy A52s 5G'
+            echo '## Zen ROM 5.0.0 — Galaxy A52s 5G'
             echo
             echo "**Artifact:** \`$ROM_ZIP_NAME\`"
             echo "**Size:** $size bytes"
@@ -196,7 +196,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ github.workspace }}/out/ZineROM_8.5_A52s_S26U.zip
+          path: ${{ github.workspace }}/out/Zen_ROM_5.0.0_A52s_S26U.zip
           if-no-files-found: error
           retention-days: 30
           compression-level: 0
