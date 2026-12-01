@@ -25,6 +25,7 @@ import io
 import json
 import os
 import sys
+import time
 import xml.etree.ElementTree as ET
 import zipfile
 import zlib
@@ -146,7 +147,7 @@ class FUSClient:
         return resp
 
 
-def download_span(client, filename, start, length, retries=3):
+def download_span(client, filename, start, length, retries=5):
     """Fetch one bounded, block-aligned encrypted range, retrying without losing prior spans."""
     end = start + length - 1
     last_error = None
@@ -177,6 +178,7 @@ def download_span(client, filename, start, length, retries=3):
                 )
                 if client.info is not None:
                     client.authorize()
+                time.sleep(min(2 ** (attempt + 1), 30))
         finally:
             if resp is not None:
                 resp.close()
@@ -383,7 +385,7 @@ def extract_member(client, info, member, out_path):
 
             # FUS authorization and long HTTP streams can expire mid-transfer. Fetch bounded
             # AES-block-aligned ranges so a retry resumes at the failed span, not byte zero.
-            span_size = 64 << 20
+            span_size = 16 << 20
             while received < total:
                 length = min(span_size, total - received)
                 length -= length % 16
@@ -408,7 +410,7 @@ def extract_member(client, info, member, out_path):
                             emit(decomp.decompress(dec))
                         else:
                             emit(dec)
-                if received - last_report >= (1 << 30):
+                if received - last_report >= (256 << 20):
                     last_report = received
                     log("  %s: %d MiB downloaded" % (member, received >> 20))
 
