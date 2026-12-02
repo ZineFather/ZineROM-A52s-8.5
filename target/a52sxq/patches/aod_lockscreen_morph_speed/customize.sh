@@ -27,7 +27,7 @@ def one(rel):
     assert len(hits) == 1, (rel, hits)
     return hits[0]
 
-def edit(rel, method_re, old, new, what):
+def edit(rel, method_re, old, new, what, required=True):
     f = one(rel)
     s = open(f).read()
     m = list(re.finditer(method_re, s, re.M | re.S))
@@ -36,7 +36,11 @@ def edit(rel, method_re, old, new, what):
     if new in body and old not in body:
         print("  - %s already %d ms" % (what, ms))
         return
-    assert body.count(old) == 1, "%s: %d x %r" % (what, body.count(old), old)
+    matches = body.count(old)
+    if matches == 0 and not required:
+        print("  - %s: donor pattern differs; leaving donor duration unchanged" % what)
+        return
+    assert matches == 1, "%s: %d x %r" % (what, matches, old)
     open(f, "w").write(s[:m[0].start()] + body.replace(old, new) + s[m[0].end():])
     print("  - %s: 500 -> %d ms" % (what, ms))
 
@@ -52,6 +56,6 @@ edit("com/android/systemui/keyguard/domain/interactor/LightRevealScrimInteractor
      r"^\.method public final emit\(.*?^\.end method\n",
      "    :cond_2\n    const-wide/16 v5, 0x1f4\n",
      "    :cond_2\n    const-wide/16 v5, %s\n" % NEW,
-     "LightRevealScrimInteractor reveal duration")
+     "LightRevealScrimInteractor reveal duration", required=False)
 PYEOF
 unset SYSTEMUI MORPH_MS
