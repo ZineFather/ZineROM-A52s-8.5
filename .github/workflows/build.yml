@@ -231,7 +231,7 @@ jobs:
 
       - name: Upload target firmware diagnostics on failure
         if: ${{ always() && (steps.target_download.outcome != 'success' || steps.target_extract.outcome != 'success') }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: zinerom-target-firmware-diagnostics-${{ github.run_id }}
           path: |
@@ -262,7 +262,7 @@ jobs:
 
       - name: Upload module diagnostics on failure
         if: ${{ always() && inputs.diagnostics_only && steps.build.outcome == 'failure' }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: zinerom-module-diagnostics-${{ github.run_id }}
           path: ${{ github.workspace }}/out/dry-run-failures.txt
@@ -294,7 +294,7 @@ jobs:
 
       - name: Upload single ROM artifact
         if: ${{ !inputs.diagnostics_only }}
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: ${{ env.ARTIFACT_NAME }}
           path: ${{ github.workspace }}/out/ZineROM_5.0.0_A52s_S26U.zip
