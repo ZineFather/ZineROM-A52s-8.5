@@ -47,7 +47,19 @@ jobs:
             /opt/microsoft \
             /opt/az \
             /usr/local/share/chromedriver-linux64 \
-            /usr/local/share/gecko_driver
+            /usr/local/share/gecko_driver \
+            /usr/local/lib/node_modules \
+            /opt/google \
+            /usr/lib/firefox \
+            /usr/lib/firefox-addons \
+            /usr/share/doc \
+            /usr/share/man \
+            /home/runner/.cache \
+            /home/runner/.npm \
+            /home/runner/.gradle \
+            /home/runner/.m2 \
+            /home/runner/.rustup \
+            /home/runner/.cargo
           sudo apt-get clean
           sudo docker system prune --all --force || true
           df -h /
@@ -83,7 +95,7 @@ jobs:
             libselinux1-dev libssl-dev libunwind-dev libusb-1.0-0-dev \
             libxml2-dev libzstd-dev lld lz4 make ninja-build p7zip-full \
             pkg-config protobuf-compiler python3-pip python3-venv unzip webp \
-            xmlstarlet xxd zip zlib1g-dev
+            xmlstarlet xxd zip zlib1g-dev zstd
           sudo modprobe erofs 2>/dev/null || true
           sudo modprobe f2fs 2>/dev/null || true
           df -h .
@@ -135,6 +147,15 @@ jobs:
           rm -rf "$ODIN_DIR"
           df -h .
           du -sh "$FW_DIR"
+          du -sh "$FW_DIR"/*
+          # The target AP + super image needs the room the donor file trees occupy. Park the
+          # extracted donor in a compressed archive so both firmwares never sit unpacked on
+          # the runner's 72 GB disk at the same time; the build step restores it.
+          SOURCE_PATH="${SOURCE_FIRMWARE/\//_}"
+          tar -C "$FW_DIR" -I 'zstd -1 -T0' -cf "$FW_DIR/donor-fw.tar.zst" "$SOURCE_PATH"
+          rm -rf "${FW_DIR:?}/$SOURCE_PATH"
+          df -h .
+          du -sh "$FW_DIR/donor-fw.tar.zst"
 
       - name: Download pinned A52s target firmware (AP + BL)
         id: target_download
@@ -217,6 +238,12 @@ jobs:
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
+          if [ -f "$FW_DIR/donor-fw.tar.zst" ]; then
+            echo 'Restoring the compressed donor firmware tree'
+            tar -C "$FW_DIR" -I 'zstd -d -T0' -xf "$FW_DIR/donor-fw.tar.zst"
+            rm -f "$FW_DIR/donor-fw.tar.zst"
+            df -h .
+          fi
           ./scripts/make_rom.sh --force --build-rom-zip
           test -f "$OUT_DIR/$ROM_ZIP_NAME"
           ls -lh "$OUT_DIR/$ROM_ZIP_NAME"
