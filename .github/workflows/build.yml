@@ -1,4 +1,4 @@
-name: Build Zen ROM 5.0.0 (Galaxy A52s)
+name: Build ZineROM 5.0.0 (Galaxy A52s)
 
 on:
   workflow_dispatch:
@@ -8,13 +8,13 @@ permissions:
   actions: read
 
 concurrency:
-  group: zen-rom-5-a52s-build-${{ github.ref }}
+  group: zinerom-5-a52s-build-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   TARGET_CODENAME: a52sxq
-  ROM_ZIP_NAME: Zen_ROM_5.0.0_A52s_S26U.zip
-  ARTIFACT_NAME: Zen-ROM-5.0.0-A52s-S26U
+  ROM_ZIP_NAME: ZineROM_5.0.0_A52s_S26U.zip
+  ARTIFACT_NAME: ZineROM-5.0.0-A52s-S26U
 
 jobs:
   build-a52sxq:
@@ -100,7 +100,7 @@ jobs:
           # external/android-tools applies its vendored patches with git am during
           # CMake configure. The runner has no git identity configured, which makes
           # git am abort with "Committer identity unknown".
-          git config --global user.name "Zen ROM CI"
+          git config --global user.name "ZineROM CI"
           git config --global user.email "ci@zinefather.invalid"
           source ./buildenv.sh a52sxq
           ./scripts/build_dependencies.sh
@@ -137,22 +137,37 @@ jobs:
           du -sh "$FW_DIR"
 
       - name: Download and extract pinned A52s target (AP + BL)
+        id: target_firmware
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
+          target_log="$RUNNER_TEMP/zinerom-target-firmware.log"
+          : > "$target_log"
+          echo "Target firmware download diagnostics:" | tee -a "$target_log"
+          df -h . | tee -a "$target_log"
+          du -sh "$FW_DIR" 2>&1 | tee -a "$target_log" || true
           if [[ "$TARGET_FIRMWARE_VERSION" == "none" || -z "$TARGET_FIRMWARE_VERSION" ]]; then
             echo '::error::TARGET_FIRMWARE_VERSION was not exported by buildenv.sh; refusing an unpinned target firmware download.'
             exit 1
           fi
           for attempt in 1 2 3; do
-            if ./scripts/download_fw.sh --ignore-source; then
+            echo "Target download attempt ${attempt}/3 at $(date -u +%FT%TZ)" | tee -a "$target_log"
+            if ./scripts/download_fw.sh --ignore-source 2>&1 | tee -a "$target_log"; then
               break
             fi
             if (( attempt == 3 )); then
               echo '::error::Target firmware download failed after three attempts.'
+              {
+                echo '## Target firmware download failed'
+                echo
+                echo '```text'
+                tail -n 300 "$target_log"
+                echo '```'
+              } >> "$GITHUB_STEP_SUMMARY"
               exit 1
             fi
             echo "Target download attempt ${attempt} failed; clearing partial firmware and retrying in 30 seconds."
+            echo "Target download attempt ${attempt} failed; clearing partial firmware and retrying in 30 seconds." >> "$target_log"
             rm -rf "$ODIN_DIR"
             sleep 30
           done
@@ -161,7 +176,16 @@ jobs:
           df -h .
           du -sh "$FW_DIR"
 
-      - name: Build Zen ROM flashable ZIP
+      - name: Upload target firmware diagnostics on failure
+        if: ${{ always() && steps.target_firmware.outcome == 'failure' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: zinerom-target-firmware-diagnostics-${{ github.run_id }}
+          path: ${{ runner.temp }}/zinerom-target-firmware.log
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Build ZineROM flashable ZIP
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
@@ -183,7 +207,7 @@ jobs:
           echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
           echo "size=$size" >> "$GITHUB_OUTPUT"
           {
-            echo '## Zen ROM 5.0.0 — Galaxy A52s 5G'
+            echo '## ZineROM 5.0.0 — Galaxy A52s 5G'
             echo
             echo "**Artifact:** \`$ROM_ZIP_NAME\`"
             echo "**Size:** $size bytes"
@@ -196,7 +220,7 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.ARTIFACT_NAME }}
-          path: ${{ github.workspace }}/out/Zen_ROM_5.0.0_A52s_S26U.zip
+          path: ${{ github.workspace }}/out/ZineROM_5.0.0_A52s_S26U.zip
           if-no-files-found: error
           retention-days: 30
           compression-level: 0

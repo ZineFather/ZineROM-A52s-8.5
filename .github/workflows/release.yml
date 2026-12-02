@@ -1,9 +1,9 @@
-name: Release Zen ROM 5.0.0 (Galaxy A52s)
+name: Release ZineROM 5.0.0 (Galaxy A52s)
 
 on:
   workflow_run:
     workflows:
-      - Build Zen ROM 5.0.0 (Galaxy A52s)
+      - Build ZineROM 5.0.0 (Galaxy A52s)
     types:
       - completed
     branches:
@@ -14,7 +14,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: zen-rom-5-a52s-release-${{ github.event.workflow_run.id }}
+  group: zinerom-5-a52s-release-${{ github.event.workflow_run.id }}
   cancel-in-progress: false
 
 jobs:
@@ -28,8 +28,8 @@ jobs:
 
     env:
       GH_TOKEN: ${{ github.token }}
-      ROM_ZIP_NAME: Zen_ROM_5.0.0_A52s_S26U.zip
-      ARTIFACT_NAME: Zen-ROM-5.0.0-A52s-S26U
+      ROM_ZIP_NAME: ZineROM_5.0.0_A52s_S26U.zip
+      ARTIFACT_NAME: ZineROM-5.0.0-A52s-S26U
       RUN_ID: ${{ github.event.workflow_run.id }}
       RUN_NUMBER: ${{ github.event.workflow_run.run_number }}
       HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
@@ -66,12 +66,12 @@ jobs:
       - name: Create GitHub release
         run: |
           set -euo pipefail
-          tag="zen-rom-5.0.0-a52s-r${RUN_NUMBER}"
+          tag="zinerom-5.0.0-a52s-r${RUN_NUMBER}"
           size="${{ steps.verify.outputs.size }}"
           sha256="${{ steps.verify.outputs.sha256 }}"
           artifact_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}"
           {
-            echo "Zen ROM 5.0.0 for the Samsung Galaxy A52s 5G (\`a52sxq\` / SM-A528B)."
+            echo "ZineROM 5.0.0 for the Samsung Galaxy A52s 5G (\`a52sxq\` / SM-A528B)."
             echo
             echo "- **Maintainer:** @ZineFather"
             echo "- **System donor:** Galaxy S26 Ultra (SM-S948B, EUX)"
@@ -100,7 +100,7 @@ jobs:
           } > release-notes.md
           gh release create "$tag" \
             --repo "$GITHUB_REPOSITORY" \
-            --title "Zen ROM 5.0.0 — Galaxy A52s 5G (build ${RUN_NUMBER})" \
+            --title "ZineROM 5.0.0 — Galaxy A52s 5G (build ${RUN_NUMBER})" \
             --notes-file release-notes.md \
             --target "$HEAD_SHA"
           # Release assets are capped at 2 GiB per file. Keep exactly one ROM ZIP in the build artifact;

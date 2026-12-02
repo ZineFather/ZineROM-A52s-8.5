@@ -1,7 +1,7 @@
 # Copyright (c) 2025 Salvo Giangreco
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Zen ROM 5.0.0 donor: Galaxy S26 Ultra SM-S948B / EUX.
+# ZineROM 5.0.0 donor: Galaxy S26 Ultra SM-S948B / EUX.
 # S948BXXS4AZHL / S948BOXM4AZHL / S948BXXS4AZHL / S948BXXS4AZHL is an Android 16 build (Aug. 2026).
 # Smart FUS validates the CP component against the PDA/BL value even though the CP package itself is named
 # CP_S948BXXS4AZHL_CP36080667_...; the old CP36080667 tuple is rejected with S01.

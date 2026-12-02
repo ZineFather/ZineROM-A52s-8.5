@@ -35,7 +35,7 @@
 #     /data/adb/post-fs-data.d/k4_gpu_driver_guard.sh, which ksud runs first thing in its post-fs-data (before it
 #     moves updated modules in, before every metamodule script) and which k4-metamodule writes on boot_completed:
 #     the second still covers every later boot if a KernelSU build ever put its init.rc part first.
-#   - Settings > Zen ROM 5.0.0 > UI > GPU driver > Add driver: Settings validates the zip and stages the set in
+#   - Settings > ZineROM 5.0.0 > UI > GPU driver > Add driver: Settings validates the zip and stages the set in
 #     /data/k4gpu/incoming/u_<id>/ (+ "ready"); it is validated again and moved to /data/k4gpu/store/u_<id> here.
 #   - A driver flashed into /vendor itself (TWRP zip): no mount, the default entry is labeled with its version.
 # Requests from Settings: incoming/<slot>.remove (delete an added driver), incoming/<slot>.hide (hide a module).
@@ -750,7 +750,7 @@ guard() {
                 continue
             fi
             if [ -n "$is32" ]; then why="only 32-bit libraries"; else why="$(check_set "$src")"; fi
-            if { echo "$GUARD_MARK Adreno GPU driver module: no metamodule mounts it, the ROM's GPU driver selector imports it (Settings > Zen ROM 5.0.0 > UI > GPU driver). Set again on every boot." > "$f"; } 2> /dev/null; then
+            if { echo "$GUARD_MARK Adreno GPU driver module: no metamodule mounts it, the ROM's GPU driver selector imports it (Settings > ZineROM 5.0.0 > UI > GPU driver). Set again on every boot." > "$f"; } 2> /dev/null; then
                 chmod 0644 "$f" 2> /dev/null  # ksud runs post-fs-data.d scripts with umask 0
                 marked="$marked $id"
                 glog "$id (${m%/*}): Adreno GPU driver module, skip_mount set (selector check: $why)"
