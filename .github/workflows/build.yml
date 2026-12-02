@@ -136,12 +136,12 @@ jobs:
           df -h .
           du -sh "$FW_DIR"
 
-      - name: Download and extract pinned A52s target (AP + BL)
-        id: target_firmware
+      - name: Download pinned A52s target firmware (AP + BL)
+        id: target_download
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
-          target_log="$RUNNER_TEMP/zinerom-target-firmware.log"
+          target_log="$RUNNER_TEMP/zinerom-target-download.log"
           : > "$target_log"
           echo "Target firmware download diagnostics:" | tee -a "$target_log"
           df -h . | tee -a "$target_log"
@@ -171,17 +171,45 @@ jobs:
             rm -rf "$ODIN_DIR"
             sleep 30
           done
-          ./scripts/extract_fw.sh --ignore-source --force
+
+          echo "Target firmware download finished at $(date -u +%FT%TZ)" | tee -a "$target_log"
+          df -h . | tee -a "$target_log"
+          du -sh "$FW_DIR" "$ODIN_DIR" 2>&1 | tee -a "$target_log"
+
+      - name: Extract pinned A52s target firmware
+        id: target_extract
+        run: |
+          set -euo pipefail
+          source ./buildenv.sh a52sxq
+          extract_log="$RUNNER_TEMP/zinerom-target-extract.log"
+          : > "$extract_log"
+          df -h . | tee -a "$extract_log"
+          du -sh "$FW_DIR" "$ODIN_DIR" 2>&1 | tee -a "$extract_log"
+          if ./scripts/extract_fw.sh --ignore-source --force 2>&1 | tee -a "$extract_log"; then
+            :
+          else
+            status=$?
+            {
+              echo '## Target firmware extraction failed'
+              echo
+              echo '```text'
+              tail -n 300 "$extract_log"
+              echo '```'
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit "$status"
+          fi
           rm -rf "$ODIN_DIR"
-          df -h .
-          du -sh "$FW_DIR"
+          df -h . | tee -a "$extract_log"
+          du -sh "$FW_DIR" 2>&1 | tee -a "$extract_log"
 
       - name: Upload target firmware diagnostics on failure
-        if: ${{ always() && steps.target_firmware.outcome == 'failure' }}
+        if: ${{ always() && (steps.target_download.outcome == 'failure' || steps.target_extract.outcome == 'failure') }}
         uses: actions/upload-artifact@v6
         with:
           name: zinerom-target-firmware-diagnostics-${{ github.run_id }}
-          path: ${{ runner.temp }}/zinerom-target-firmware.log
+          path: |
+            ${{ runner.temp }}/zinerom-target-download.log
+            ${{ runner.temp }}/zinerom-target-extract.log
           if-no-files-found: ignore
           retention-days: 3
 
