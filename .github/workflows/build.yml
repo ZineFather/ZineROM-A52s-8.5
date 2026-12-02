@@ -224,7 +224,7 @@ jobs:
           du -sh "$FW_DIR" 2>&1 | tee -a "$extract_log"
 
       - name: Upload target firmware diagnostics on failure
-        if: ${{ always() && (steps.target_download.outcome == 'failure' || steps.target_extract.outcome == 'failure') }}
+        if: ${{ always() && (steps.target_download.outcome != 'success' || steps.target_extract.outcome != 'success') }}
         uses: actions/upload-artifact@v6
         with:
           name: zinerom-target-firmware-diagnostics-${{ github.run_id }}
