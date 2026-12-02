@@ -2,6 +2,12 @@ name: Build ZineROM 5.0.0 (Galaxy A52s)
 
 on:
   workflow_dispatch:
+    inputs:
+      diagnostics_only:
+        description: Run all patch modules and report compatibility failures without creating a ROM ZIP
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -235,6 +241,7 @@ jobs:
           retention-days: 3
 
       - name: Build ZineROM flashable ZIP
+        id: build
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
@@ -244,13 +251,27 @@ jobs:
             rm -f "$FW_DIR/donor-fw.tar.zst"
             df -h .
           fi
-          ./scripts/make_rom.sh --force --build-rom-zip
-          test -f "$OUT_DIR/$ROM_ZIP_NAME"
-          ls -lh "$OUT_DIR/$ROM_ZIP_NAME"
+          if [[ "${{ inputs.diagnostics_only }}" == "true" ]]; then
+            ./scripts/make_rom.sh --force --diagnose-modules
+          else
+            ./scripts/make_rom.sh --force --build-rom-zip
+            test -f "$OUT_DIR/$ROM_ZIP_NAME"
+            ls -lh "$OUT_DIR/$ROM_ZIP_NAME"
+          fi
           df -h .
+
+      - name: Upload module diagnostics on failure
+        if: ${{ always() && inputs.diagnostics_only && steps.build.outcome == 'failure' }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: zinerom-module-diagnostics-${{ github.run_id }}
+          path: ${{ github.workspace }}/out/dry-run-failures.txt
+          if-no-files-found: ignore
+          retention-days: 3
 
       - name: Validate ZIP structure and checksum
         id: validate
+        if: ${{ !inputs.diagnostics_only }}
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq
@@ -272,6 +293,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload single ROM artifact
+        if: ${{ !inputs.diagnostics_only }}
         uses: actions/upload-artifact@v6
         with:
           name: ${{ env.ARTIFACT_NAME }}
@@ -281,6 +303,7 @@ jobs:
           compression-level: 0
 
       - name: Record checksum file
+        if: ${{ !inputs.diagnostics_only }}
         run: |
           set -euo pipefail
           source ./buildenv.sh a52sxq

@@ -9,6 +9,7 @@ FORCE=false
 BUILD_ROM=false
 BUILD_TARGET_FILES=true
 BUILD_FLASHABLE_ZIP=false
+DIAGNOSE_MODULES=false
 
 START_TIME="$(date +%s)"
 
@@ -35,6 +36,10 @@ PREPARE_SCRIPT()
         elif [[ "$1" == "--build-rom-zip" ]] || [[ "$1" == "-z" ]]; then
             BUILD_TARGET_FILES=true
             BUILD_FLASHABLE_ZIP=true
+        elif [[ "$1" == "--diagnose-modules" ]]; then
+            DIAGNOSE_MODULES=true
+            BUILD_TARGET_FILES=false
+            BUILD_FLASHABLE_ZIP=false
         else
             if [[ "$1" == "-"* ]]; then
                 LOGE "Unknown option: $1"
@@ -142,6 +147,23 @@ if $BUILD_ROM; then
     LOG_STEP_IN true "Creating work dir"
     "$SRC_DIR/scripts/internal/create_work_dir.sh" || exit 1
     LOG_STEP_OUT
+
+    if $DIAGNOSE_MODULES; then
+        DRY_RUN_REPORT="$OUT_DIR/dry-run-failures.txt"
+        export DRY_RUN_REPORT
+        : > "$DRY_RUN_REPORT"
+        for MODULE_DIR in "$SRC_DIR/platform/$TARGET_PLATFORM/patches" "$SRC_DIR/target/$TARGET_CODENAME/patches" \
+            "$SRC_DIR/unica/patches" "$SRC_DIR/unica/mods"; do
+            [ -d "$MODULE_DIR" ] || continue
+            "$SRC_DIR/scripts/internal/apply_modules.sh" --continue-on-error "$MODULE_DIR" || exit 1
+        done
+        if grep -q '^FAIL ' "$DRY_RUN_REPORT"; then
+            cat "$DRY_RUN_REPORT"
+            exit 1
+        fi
+        echo "All patch modules completed without errors. Report: $DRY_RUN_REPORT"
+        exit 0
+    fi
 
     if [ -d "$SRC_DIR/platform/$TARGET_PLATFORM/patches" ]; then
         LOG_STEP_IN true "Applying platform patches"
