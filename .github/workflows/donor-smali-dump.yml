@@ -190,7 +190,7 @@ jobs:
           du -sh "$GITHUB_WORKSPACE/out/anchors"
 
       - name: Upload the anchors
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: donor-anchors-a52sxq
           path: ${{ github.workspace }}/out/anchors
@@ -198,7 +198,7 @@ jobs:
           retention-days: 14
 
       - name: Upload decoded smali
-        uses: actions/upload-artifact@v6
+        uses: actions/upload-artifact@v7
         with:
           name: donor-smali-dump-a52sxq
           path: ${{ github.workspace }}/out/target/a52sxq/apktool
