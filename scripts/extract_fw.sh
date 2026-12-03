@@ -65,10 +65,6 @@ EXTRACT_KERNEL_BINARIES()
 EXTRACT_OS_PARTITIONS()
 {
     local FILES="$1"
-    # Partitions listed here are only needed for a single property file. Their file tree is
-    # multi-gigabyte and the build never reads it, so mount the image read-only, copy the
-    # property file and drop the image instead of unpacking it onto the runner's small disk.
-    local PROP_ONLY="$2"
     local SUPER_IMAGE="$FW_DIR/${MODEL}_${CSC}/super.img"
     local METADATA="$FW_DIR/${MODEL}_${CSC}/os_partitions_metadata.txt"
     local PARTITION_LIST=""
@@ -114,11 +110,7 @@ EXTRACT_OS_PARTITIONS()
                 IMAGE="$FW_DIR/${MODEL}_${CSC}/${PARTITION}.img"
             fi
 
-            if [[ " $PROP_ONLY " == *" $PARTITION "* ]]; then
-                EXTRACT_PARTITION_PROP "$IMAGE" "$PARTITION" || exit 1
-            else
-                UNPACK_PARTITION "$IMAGE" "$PARTITION"
-            fi
+            UNPACK_PARTITION "$IMAGE" "$PARTITION"
         done
 
         rm -f "$SUPER_IMAGE"
@@ -135,58 +127,6 @@ EXTRACT_OS_PARTITIONS()
     fi
 
     LOG_STEP_OUT
-}
-
-EXTRACT_PARTITION_PROP()
-{
-    local IMAGE="$1"
-    local PARTITION="$2"
-    local REL
-    local COPIED=false
-
-    [ -f "$IMAGE" ] || return 0
-
-    LOG "- Extracting build.prop from $(basename "$IMAGE")..."
-
-    mkdir -p "$FW_DIR/${MODEL}_${CSC}/$PARTITION"
-    fusermount3 -u "$TMP_DIR" &> /dev/null
-    if [[ "$(GET_IMAGE_FILE_SYSTEM "$IMAGE")" == "erofs" ]]; then
-        EVAL "fuse.erofs \"$IMAGE\" \"$TMP_DIR\"" || exit 1
-    else
-        EVAL "fuse2fs -o ro,fakeroot \"$IMAGE\" \"$TMP_DIR\"" || exit 1
-    fi
-
-    # The build reads /system/system/build.prop for the target system image and
-    # /product/etc/build.prop for product, so normalise the location regardless of
-    # whether the image is system-as-root.
-    local DEST_REL
-    local CANDIDATES
-    case "$PARTITION" in
-        system)
-            DEST_REL="system/build.prop"
-            CANDIDATES="system/build.prop build.prop"
-            ;;
-        *)
-            DEST_REL="etc/build.prop"
-            CANDIDATES="etc/build.prop build.prop system/build.prop"
-            ;;
-    esac
-
-    for REL in $CANDIDATES; do
-        if [ -f "$TMP_DIR/$REL" ]; then
-            mkdir -p "$(dirname "$FW_DIR/${MODEL}_${CSC}/$PARTITION/$DEST_REL")"
-            EVAL "cp -a \"$TMP_DIR/$REL\" \"$FW_DIR/${MODEL}_${CSC}/$PARTITION/$DEST_REL\"" || exit 1
-            COPIED=true
-            break
-        fi
-    done
-
-    EVAL "fusermount3 -u \"$TMP_DIR\"" || exit 1
-    rm -f "$IMAGE"
-
-    if ! $COPIED; then
-        LOGW "No build.prop found in $PARTITION; property reads from it will be empty"
-    fi
 }
 
 UNPACK_PARTITION()
@@ -521,15 +461,12 @@ for i in "${FIRMWARES[@]}"; do
 
     if $IS_SOURCE; then
         # The donor only contributes system/product/odm/system_ext and a few vendor configs.
-        # Its dlkm partitions, kernel and vbmeta are never read by the A52s build. The vendor
-        # file tree is not copied either: only /vendor/build.prop is read from it.
-        EXTRACT_OS_PARTITIONS "odm product system system_ext vendor" "vendor"
+        # Its dlkm partitions, kernel and vbmeta are never read by the A52s build.
+        EXTRACT_OS_PARTITIONS "odm product system system_ext vendor"
         rm -f "$AP_TAR"
     else
         EXTRACT_KERNEL_BINARIES
-        # create_work_dir.sh copies odm_dlkm/system_dlkm/vendor/vendor_dlkm from the target.
-        # Target system/product are only read for their build.prop fingerprints.
-        EXTRACT_OS_PARTITIONS "odm_dlkm system_dlkm vendor vendor_dlkm system product" "system product"
+        EXTRACT_OS_PARTITIONS "odm_dlkm product system system_dlkm vendor vendor_dlkm"
         EXTRACT_AVB_BINARIES
         rm -f "$AP_TAR" "$BL_TAR"
     fi

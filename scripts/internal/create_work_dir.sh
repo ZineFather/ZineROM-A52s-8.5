@@ -21,6 +21,12 @@ COPY_SOURCE_FIRMWARE()
                 LOG_STEP_IN
                 SET_PROP "product" "ro.product.product.name" "$(GET_PROP "$FW_DIR/$TARGET_FIRMWARE_PATH/product/etc/build.prop" "ro.product.product.name")"
                 LOG_STEP_OUT
+                # The donor product tree has been copied; nothing reads it from the firmware again.
+                # Release it before the (large) donor system tree is copied so the 72 GB runner disk
+                # never holds the full firmware plus a partial work dir.
+                if [ -n "${GITHUB_ACTIONS:-}" ]; then
+                    rm -rf "$FW_DIR/$SOURCE_FIRMWARE_PATH/product"
+                fi
             elif [[ "$f" == "system" ]]; then
                 LOG_STEP_IN
                 SET_PROP "system" "ro.product.device" "$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/odm/etc/build.prop" "ro.product.odm.device")"
@@ -106,6 +112,14 @@ COPY_SOURCE_FIRMWARE()
             LOG_STEP_OUT
         fi
     fi
+
+    if [ -n "${GITHUB_ACTIONS:-}" ]; then
+        # /odm and /system_ext have been copied into the work dir and are never read from the
+        # firmware again; the target /product tree was only read for its build.prop above.
+        rm -rf "$FW_DIR/$SOURCE_FIRMWARE_PATH/odm" \
+               "$FW_DIR/$SOURCE_FIRMWARE_PATH/system_ext" \
+               "$FW_DIR/$TARGET_FIRMWARE_PATH/product"
+    fi
 }
 
 COPY_TARGET_FIRMWARE()
@@ -126,6 +140,10 @@ COPY_TARGET_FIRMWARE()
                 SET_PROP "vendor" "ro.config.ringtone_2" "$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/vendor/build.prop" "ro.config.ringtone_2")"
                 SET_PROP "vendor" "ro.config.notification_sound_2" "$(GET_PROP "$FW_DIR/$SOURCE_FIRMWARE_PATH/vendor/build.prop" "ro.config.notification_sound_2")"
                 LOG_STEP_OUT
+            elif [ -n "${GITHUB_ACTIONS:-}" ]; then
+                # The dlkm trees are copied into the work dir and never read from the firmware
+                # again; only the target /vendor tree is still needed by device patches.
+                rm -rf "$FW_DIR/$TARGET_FIRMWARE_PATH/$f"
             fi
         else
             [ -d "$WORK_DIR/$f" ] && rm -rf "${WORK_DIR:?}/$f"

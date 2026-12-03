@@ -65,7 +65,18 @@ jobs:
             /home/runner/.gradle \
             /home/runner/.m2 \
             /home/runner/.rustup \
-            /home/runner/.cargo
+            /home/runner/.cargo \
+            /usr/lib/google-cloud-sdk \
+            /usr/lib/llvm-16 \
+            /usr/lib/llvm-17 \
+            /usr/lib/llvm-18 \
+            /usr/lib/mono \
+            /usr/lib/jvm \
+            /usr/local/aws-cli \
+            /usr/local/go \
+            /usr/local/share/nvm \
+            /home/linuxbrew \
+            /opt/pipx
           sudo apt-get clean
           sudo docker system prune --all --force || true
           df -h /
@@ -251,6 +262,7 @@ jobs:
             rm -f "$FW_DIR/donor-fw.tar.zst"
             df -h .
           fi
+          du -sh "$FW_DIR" "$WORK_DIR" 2>&1 || true
           if [[ "${{ inputs.diagnostics_only }}" == "true" ]]; then
             ./scripts/make_rom.sh --force --diagnose-modules
           else
