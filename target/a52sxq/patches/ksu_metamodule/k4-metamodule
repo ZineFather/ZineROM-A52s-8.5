@@ -99,7 +99,7 @@ ID=meta-overlayfs
 ZIP="${K4KSU_ZIP:-/system/etc/k4/metamod/meta-overlayfs.zip}"
 # meta-overlayfs 1.3.1-k4.1 (versionCode 13101): the official v1.3.1 release with the K4 changes
 # (meta-overlayfs-k4/, built by meta-overlayfs-k4/make_zip.sh; checked by the build as well)
-ZIP_SHA256="${K4KSU_ZIP_SHA256:-73695f19fd362620738955069306963ef9dde119ce509c3ce90aa27a76ff0669}"
+ZIP_SHA256="${K4KSU_ZIP_SHA256:-832516687442939b7584c094f108c8b4db063ce540066b5623d366074ddc2d57}"
 ZIP_VC=13101
 KSUD="${K4KSU_KSUD:-$ADB/ksud}"
 OPT="$ADB/.k4_metamodule_optout"

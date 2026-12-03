@@ -1,0 +1,1 @@
+Disabled on the pinned One UI 8.5 donor because the stock APK digest differs from the version this patch was reviewed against. Preserve the unmodified donor Theme Store until version, signer and update compatibility are re-verified.

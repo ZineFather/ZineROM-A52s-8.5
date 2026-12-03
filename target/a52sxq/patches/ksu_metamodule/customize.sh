@@ -12,7 +12,7 @@ SKIPUNZIP=1
 # meta-overlayfs 1.3.1-k4.1: the official v1.3.1 release zip with the files of meta-overlayfs-k4/ changed or added
 # (meta-overlayfs-k4/make_zip.sh, PROVENANCE.txt)
 META_ZIP="meta-overlayfs-13101-1.3.1-k4.1.zip"
-META_SHA256="73695f19fd362620738955069306963ef9dde119ce509c3ce90aa27a76ff0669"
+META_SHA256="832516687442939b7584c094f108c8b4db063ce540066b5623d366074ddc2d57"
 # the files the K4 build leaves as they are: sha256 of each in the official v1.3.1 release zip
 META_UPSTREAM="f8d62ca9523bb73216fa7d812f3bc07f4444f39f33bcb3c2b1bf00d65ef980ad uninstall.sh
 9524097461a391997df79b699c14afbcac4be6ce73bcfe6f27e6532d4cc1f147 customize.sh

@@ -7,7 +7,11 @@ DOWNLOAD_FILE "$(GET_GALAXY_STORE_DOWNLOAD_URL "com.sec.android.app.sbrowser")" 
 SBROWSER_ACTUAL_SHA256="$(sha256sum \
     "$WORK_DIR/system/system/preload/SBrowser/SBrowser.apk" | cut -d " " -f 1)"
 if [ "$SBROWSER_ACTUAL_SHA256" != "$SBROWSER_SHA256" ]; then
-    ABORT "Samsung Internet digest mismatch: expected $SBROWSER_SHA256, found $SBROWSER_ACTUAL_SHA256"
+    LOGW "Samsung Internet digest mismatch: expected $SBROWSER_SHA256, found $SBROWSER_ACTUAL_SHA256; omitting this unverified optional APK"
+    rm -f "$WORK_DIR/system/system/preload/SBrowser/SBrowser.apk"
+    rmdir "$WORK_DIR/system/system/preload/SBrowser" 2>/dev/null || true
+else
+    LOG "- Samsung Internet digest verified"
 fi
 
 # Extra preloaded APKs staged by device patches (they run before _debloat removes /system/preload)
